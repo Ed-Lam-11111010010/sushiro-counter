@@ -25,6 +25,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -33,16 +34,18 @@ jobs:
 
       - name: Validate candidate input and safe policy
         run: |
+          test "$(git diff --name-only "origin/$GITHUB_BASE_REF"...HEAD)" = "data/instagram_candidates.json"
           python scripts/detect_instagram_menu.py --check
           python scripts/instagram_autopublish.py --check
           python - <<'PY'
           import json
+          import sys
           from pathlib import Path
+          sys.path.insert(0, "scripts")
+          from local_instagram_bridge import validate_review_submission
           doc = json.loads(Path("data/instagram_candidates.json").read_text(encoding="utf-8"))
-          assert doc.get("requiresReview") is True, "Must stay review-only"
-          assert doc.get("discoveryComplete") is True, "No partial candidate submissions"
-          assert doc.get("postDiscoveryStatus") == "found", "Must contain real post discovery"
-          print("Local review input structurally valid")
+          validate_review_submission(doc)
+          print(f"Local review input valid; coverage complete: {doc['discoveryComplete']}")
           PY
 
       - name: Generate independent dry-run promotion preview

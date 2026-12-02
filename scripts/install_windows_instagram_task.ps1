@@ -10,7 +10,9 @@ $ErrorActionPreference = "Stop"
 if ($Time -notmatch '^(?:[01]\d|2[0-3]):[0-5]\d$') {
     throw "Time must be local Windows HH:mm format (e.g. 09:00)."
 }
+$repo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 $source = Join-Path $PSScriptRoot "local_instagram_bridge.py"
+$launcher = Join-Path $PSScriptRoot "run_windows_instagram_task.ps1"
 if (-not (Test-Path -LiteralPath $source)) {
     throw "Missing local_instagram_bridge.py beside this installer."
 }
@@ -37,13 +39,13 @@ if ($existingTask -and $existingTask.State -eq "Running") {
     throw "The scan is running; stop it or let it finish before updating the runner."
 }
 
-$installDir = Join-Path $env:LOCALAPPDATA "SushiroCounterInstagram"
-New-Item -ItemType Directory -Force -Path $installDir | Out-Null
-$installed = Join-Path $installDir "local_instagram_bridge.py"
-Copy-Item -LiteralPath $source -Destination $installed -Force
-
-$arguments = '"' + $installed + '" --state-dir "' + $installDir + '" --submit-pr'
-$action = New-ScheduledTaskAction -Execute $PythonExe -Argument $arguments -WorkingDirectory $installDir
+# Store Python virtualizes AppData writes. Keep state in the existing repo's ignored cache.
+$state = Join-Path $repo ".cache\windows-instagram"
+New-Item -ItemType Directory -Force -Path $state | Out-Null
+$arguments = '-NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File "' +
+    $launcher + '" -PythonExe "' + $PythonExe + '" -StateDir "' + $state + '"'
+$windowsPowerShell = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
+$action = New-ScheduledTaskAction -Execute $windowsPowerShell -Argument $arguments -WorkingDirectory $repo
 $trigger = New-ScheduledTaskTrigger -Daily -At ([datetime]::ParseExact($Time, "HH:mm", $null))
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 20)
 # Use only the logged-in user's gh credentials. No stored password/token.
@@ -53,7 +55,8 @@ Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Pr
 
 Write-Output "Created/updated Windows task: $TaskName"
 Write-Output "Windows local scan time: $Time (computer must be awake and user logged in)"
-Write-Output "Runner installed at: $installed"
-Write-Output ("To dry-run now: python " + '"' + $installed + '"')
+Write-Output "Runner: $source"
+Write-Output "Reports: $state"
+Write-Output ('Dry-run runner: "' + $source + '"')
 Write-Output "To check task: Get-ScheduledTask -TaskName $TaskName"
 Write-Output ('To remove task: Unregister-ScheduledTask -TaskName ' + $TaskName + ' -Confirm:$false')

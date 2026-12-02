@@ -88,7 +88,10 @@ jobs:
         run: |
           $tokens = $null
           $errors = $null
-          [System.Management.Automation.Language.Parser]::ParseFile("scripts/install_windows_instagram_task.ps1", [ref]$tokens, [ref]$errors) | Out-Null
+          foreach ($file in @("scripts/install_windows_instagram_task.ps1", "scripts/run_windows_instagram_task.ps1")) {
+            [System.Management.Automation.Language.Parser]::ParseFile($file, [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count) { throw "$file has PowerShell syntax errors: $errors" }
+          }
           if ($errors.Count -gt 0) {
             $errors | ForEach-Object { Write-Error $_ }
             exit 1

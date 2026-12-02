@@ -423,11 +423,11 @@ class InstagramSafetyTests(unittest.TestCase):
                 )
             saved_state = json.loads(state.read_text(encoding="utf-8"))
 
-        self.assertEqual([post["postId"] for post in report["posts"]], ["POST01", "POST02"])
+        self.assertEqual([post["postId"] for post in report["posts"]], ["POST01", "POST03"])
         self.assertEqual(report["sourceStatus"], "partial")
         self.assertEqual(report["postDiscoveryStatus"], "partial")
         self.assertIsNone(saved_state["lastSuccessfulScanAt"])
-        self.assertTrue(any("3 post links" in limitation and "stable canonical URL order" in limitation for limitation in report["limitations"]))
+        self.assertTrue(any("3 post links" in limitation and "unseen IDs first" in limitation for limitation in report["limitations"]))
 
     def test_machine_report_is_compact_and_contains_review_fields(self):
         candidate = detector.make_candidate(
@@ -605,6 +605,21 @@ class InstagramSafetyTests(unittest.TestCase):
         self.assertEqual(report["sourceFailures"], ["public-search-rss"])
         self.assertFalse(report["discoveryComplete"])
         self.assertIsNone(state["lastSuccessfulScanAt"])
+
+    def test_fingerprint_ignores_public_engagement_and_cdn_signature_rotation(self):
+        before = detector.content_fingerprint(
+            '1 likes - sushiro.hk on December 1, 2026: "Sushi HK$17"',
+            ["https://scontent-a.cdninstagram.com/sushi.jpg?token=1"],
+        )
+        after = detector.content_fingerprint(
+            '2 likes - sushiro.hk on December 1, 2026: "Sushi HK$17"',
+            ["https://scontent-b.cdninstagram.com/sushi.jpg?token=2"],
+        )
+        self.assertEqual(before, after)
+        self.assertNotEqual(before, detector.content_fingerprint(
+            '2 likes - sushiro.hk on December 1, 2026: "Sushi HK$22"',
+            ["https://scontent-b.cdninstagram.com/sushi.jpg?token=2"],
+        ))
 
     def test_no_new_posts_advances_success_checkpoint_without_candidate_churn(self):
         profile = '<a href="/sushiro.hk/p/STABLE123/">one</a>'

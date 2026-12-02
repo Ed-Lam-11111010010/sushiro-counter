@@ -97,8 +97,13 @@ def canonical_post_id(post_url: str) -> str:
 
 
 def content_fingerprint(caption: str, image_urls: list[str]) -> str:
+    # Public OG descriptions include changing engagement counters. CDN
+    # signatures and edge servers also rotate without a media edit.
+    body = re.sub(r'^.*?\bsushiro\.hk\s+(?:建立於|on)\s+[^:]+:\s*', "", normalize(caption), count=1)
+    media = {parsed.path if (parsed.hostname or "").endswith(".cdninstagram.com") else url
+             for url in image_urls if (parsed := urlparse(url))}
     payload = json.dumps(
-        {"caption": normalize(caption), "imageUrls": sorted(set(image_urls))},
+        {"caption": body, "imageUrls": sorted(media)},
         ensure_ascii=False,
         sort_keys=True,
         separators=(",", ":"),
@@ -156,12 +161,12 @@ class PublicPageParser(HTMLParser):
 def parse_public_page(page: str, base_url: str) -> dict[str, object]:
     parser = PublicPageParser()
     parser.feed(page)
-    post_urls = sorted(
-        {
+    post_urls = list(
+        dict.fromkeys(
             post_url
             for link in parser.links
             if (post_url := canonical_post_url(link, base_url)) is not None
-        }
+        )
     )
     image_urls = sorted({urljoin(base_url, image) for image in parser.images if image.strip()})
     return {
@@ -1195,6 +1200,7 @@ def machine_readable_report(data: dict[str, object], generated_at: str) -> dict[
         "discoveryCoverage": data.get("discoveryCoverage", "public-html-best-effort-not-exhaustive"),
         "sourceFailures": data.get("sourceFailures", []),
         "discoverySourceCounts": data.get("discoverySourceCounts", {}),
+        "attempt": data.get("attempt", {}),
         "postCount": len(posts),
         "reviewOnly": True,
         "limitations": data.get("limitations", []),
@@ -1205,7 +1211,9 @@ def machine_readable_report(data: dict[str, object], generated_at: str) -> dict[
 def write_machine_report(path: Path, data: dict[str, object], generated_at: str) -> None:
     report = machine_readable_report(data, generated_at)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    pending = path.with_suffix(path.suffix + ".tmp")
+    pending.write_text(json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    pending.replace(path)
 
 
 def detect(
@@ -1239,6 +1247,9 @@ def detect(
     automatic_post_urls: list[str] = []
     fallback_post_sources: dict[str, set[str]] = {}
     fallback_source_failures: list[str] = []
+    verified_post_ids: set[str] = set()
+    post_failures: dict[str, str] = {}
+    source_errors: dict[str, str] = {}
     post_fetch_failed = False
     manual_fetch_failed = False
     discovery_incomplete = False
@@ -1247,18 +1258,14 @@ def detect(
         profile_page = fetcher(profile_url)
     except Exception as exc:
         profile_fetch_status = "unavailable"
+        source_errors["instagram-profile"] = str(exc)
         limitations.append("Instagram public profile was not accessible; existing candidates were preserved.")
         print(f"Instagram profile unavailable: {exc}", file=sys.stderr)
         profile_data = {"metadata": {}, "postUrls": [], "imageUrls": []}
     else:
         profile_data = parse_public_page(profile_page, profile_url)
         all_automatic_post_urls = profile_data["postUrls"] if isinstance(profile_data["postUrls"], list) else []
-        automatic_post_urls = all_automatic_post_urls[:MAX_DISCOVERED_POSTS]
-        if len(all_automatic_post_urls) > MAX_DISCOVERED_POSTS:
-            discovery_incomplete = True
-            limitations.append(
-                f"The public profile exposed {len(all_automatic_post_urls)} post links; processed the first {MAX_DISCOVERED_POSTS} in stable canonical URL order, so the scan was incomplete."
-            )
+        automatic_post_urls = all_automatic_post_urls
         if not automatic_post_urls:
             discovery_incomplete = True
             limitations.append(
@@ -1285,28 +1292,39 @@ def detect(
                 fallback_post_sources.setdefault(discovered_url, set()).add(source_name)
         except Exception as exc:
             fallback_source_failures.append(source_name)
+            source_errors[source_name] = str(exc)
             discovery_incomplete = True
             limitations.append(f"{source_name} was unavailable; fallback coverage is incomplete.")
             print(f"Instagram fallback unavailable ({source_name}): {exc}", file=sys.stderr)
 
-    all_discovered_post_urls = sorted(set(automatic_post_urls) | set(fallback_post_sources))
+    # Deduplicate by shortcode (e.g. /p/ and /reel/ may refer to the
+    # same post). Prefer profile links and unseen IDs in source order.
+    by_id = {}
+    for url in [*automatic_post_urls, *fallback_post_sources]:
+        by_id.setdefault(canonical_post_id(url), url)
+    all_discovered_post_urls = sorted(
+        by_id.values(), key=lambda url: canonical_post_id(url) in discovered_posts
+    )
+    selected_urls = all_discovered_post_urls[:MAX_DISCOVERED_POSTS]
     if len(all_discovered_post_urls) > MAX_DISCOVERED_POSTS:
         discovery_incomplete = True
         limitations.append(
-            f"Combined public sources exposed {len(all_discovered_post_urls)} post URLs; "
-            f"only the first {MAX_DISCOVERED_POSTS} canonical URLs were processed."
+            f"Public sources exposed {len(all_discovered_post_urls)} post links; "
+            f"processed {MAX_DISCOVERED_POSTS} in profile/source order with unseen IDs first."
         )
-    for post_url in all_discovered_post_urls[:MAX_DISCOVERED_POSTS]:
+    for post_url in selected_urls:
         try:
             post_page = fetcher(post_url)
         except Exception as exc:
             post_fetch_failed = True
+            post_failures[canonical_post_id(post_url)] = str(exc)
             print(f"Instagram post unavailable ({post_url}): {exc}", file=sys.stderr)
             current_posts[post_url] = unavailable_candidate(post_url)
             continue
         post_data = parse_public_page(post_page, post_url)
         if not has_usable_post_metadata(post_url, post_data):
             post_fetch_failed = True
+            post_failures[canonical_post_id(post_url)] = "HTTP response lacked usable public post metadata"
             limitations.append(
                 f"Public post {canonical_post_id(post_url)} returned HTTP content without usable public metadata; the checkpoint was not advanced."
             )
@@ -1324,6 +1342,7 @@ def detect(
             and "official-website-link" not in sources
             and not indexed_post_owner_confirmed(metadata)
         ):
+            post_failures[canonical_post_id(post_url)] = "Missing owner evidence on indexed post"
             limitations.append(
                 f"Search-index post {canonical_post_id(post_url)} had no verified @sushiro.hk "
                 "owner evidence; ignored."
@@ -1341,6 +1360,10 @@ def detect(
             + list(fallback_post_sources.get(post_url, set()))
         )
         post_id = canonical_post_id(post_url)
+        if candidate["authorEvidence"] is not None:
+            verified_post_ids.add(post_id)
+        else:
+            post_failures[post_id] = "Missing direct author metadata; ineligible for Windows submission"
         fingerprint = candidate.get("contentFingerprint")
         previous_entry = discovered_posts.get(post_id) if isinstance(discovered_posts.get(post_id), dict) else None
         should_process = should_process_post(
@@ -1356,7 +1379,14 @@ def detect(
             "contentFingerprint": fingerprint,
             "lastSeenAt": attempt_at,
         }
-        if should_process or post_url not in existing_urls:
+        if (
+            post_url not in existing_urls
+            or (should_process and (not previous_entry or previous_entry.get("contentFingerprint") != fingerprint))
+            or (post_id in verified_post_ids and not any(
+                row.get("url") == post_url and row.get("authorEvidence")
+                for row in existing.get("posts", []) if isinstance(row, dict)
+            ))
+        ):
             current_posts[post_url] = candidate
 
     for raw_manual_post in source_data.get("posts", []):
@@ -1462,6 +1492,15 @@ def detect(
             "officialWebsiteLinks": sum("official-website-link" in sources for sources in fallback_post_sources.values()),
             "publicSearchRssLinks": sum("public-search-rss" in sources for sources in fallback_post_sources.values()),
         },
+        "attempt": {
+            "linksDiscovered": len(all_discovered_post_urls),
+            "postsAttempted": len(selected_urls),
+            "verifiedPublicPostIds": sorted(verified_post_ids),
+            "sourceErrors": source_errors,
+            "postFailures": post_failures,
+            "previousCompleteCheckpoint": previous_successful_scan,
+            "completeCheckpoint": scan_state.get("lastSuccessfulScanAt"),
+        },
         "requiresReview": True,
         "limitations": sorted(set(limitations + [
             "Public HTML discovery covers only the links exposed by the accessible pages and does not prove account-wide post completeness."
@@ -1471,13 +1510,16 @@ def detect(
     validate_candidates(report)
     if report_path is not None:
         write_machine_report(report_path, report, attempt_at)
-    write_scan_state(state_path, scan_state)
     # Operational diagnostics belong in the Actions artifact, not in a PR.
     # Only new or edited reviewable posts should change the tracked report.
     changed = posts != existing.get("posts", [])
     if changed:
         output_path.parent.mkdir(parents=True, exist_ok=True)
-        output_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        stored = {key: value for key, value in report.items() if key != "attempt"}
+        pending = output_path.with_suffix(output_path.suffix + ".tmp")
+        pending.write_text(json.dumps(stored, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        pending.replace(output_path)
+    write_scan_state(state_path, scan_state)
     return report, changed
 
 
@@ -1522,7 +1564,8 @@ def main() -> int:
         return 1
 
     print(
-        f"Instagram candidate detection completed: {len(report['posts'])} posts, "
+        f"Instagram candidate detection completed: {report['attempt']['postsAttempted']} attempted, "
+        f"{len(report['attempt']['verifiedPublicPostIds'])} author-confirmed, {len(report['posts'])} archived, "
         f"profile={report['profileFetchStatus']}, discovery={report['postDiscoveryStatus']}, "
         f"changed={'yes' if changed else 'no'}, state={args.state}, report={args.report or 'none'}"
     )
