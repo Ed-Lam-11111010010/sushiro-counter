@@ -181,5 +181,62 @@ class BridgeUnitTests(unittest.TestCase):
             self.assertFalse(any(cmd[:2] == ("git", "push") for cmd in self.events))
 
 
+
+class LockRecoveryTests(unittest.TestCase):
+    def test_legacy_marker_and_persistent_os_file_do_not_block(self):
+        with tempfile.TemporaryDirectory() as folder:
+            directory = Path(folder)
+            (directory / "scan.lock").write_text("999999", encoding="utf-8")
+            (directory / "scan.v2.lock").touch()
+            with bridge.exclusive_lock(directory):
+                self.assertTrue((directory / "scan.v2.lock").exists())
+            with bridge.exclusive_lock(directory):
+                pass
+            self.assertTrue((directory / "scan.lock").exists())
+
+    def test_live_process_blocks_and_forced_exit_releases_lock(self):
+        with tempfile.TemporaryDirectory() as folder:
+            directory = Path(folder)
+            code = (
+                "import sys,time; from pathlib import Path; "
+                "sys.path.insert(0,sys.argv[1]); import local_instagram_bridge as b\n"
+                "with b.exclusive_lock(Path(sys.argv[2])):\n"
+                " print('LOCKED',flush=True)\n"
+                " time.sleep(90)\n"
+            )
+            process = subprocess.Popen(
+                [sys.executable, "-c", code, str(Path(bridge.__file__).parent), folder],
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            )
+            try:
+                self.assertEqual(process.stdout.readline().strip(), "LOCKED")
+                with self.assertRaisesRegex(RuntimeError, "Another scanner holds"):
+                    with bridge.exclusive_lock(directory):
+                        self.fail("Two processes acquired one lock")
+            finally:
+                process.kill()
+                process.communicate(timeout=10)
+            with bridge.exclusive_lock(directory):
+                pass
+
+    def test_exception_releases_lock(self):
+        with tempfile.TemporaryDirectory() as folder:
+            directory = Path(folder)
+            with self.assertRaisesRegex(ValueError, "test failure"):
+                with bridge.exclusive_lock(directory):
+                    raise ValueError("test failure")
+            with bridge.exclusive_lock(directory):
+                pass
+
+    def test_run_history_records_incomplete_scan(self):
+        with tempfile.TemporaryDirectory() as folder:
+            directory = Path(folder)
+            bridge.record_run(directory, {"status": "source-incomplete", "submitted": False})
+            bridge.record_run(directory, {"status": "failed", "errorType": "RuntimeError"})
+            rows = [json.loads(line) for line in (directory / "scan_runs.jsonl").read_text(encoding="utf-8").splitlines()]
+            self.assertEqual([row["status"] for row in rows], ["source-incomplete", "failed"])
+            self.assertTrue(all(row["timestamp"] for row in rows))
+
+
 if __name__ == "__main__":
     unittest.main()
