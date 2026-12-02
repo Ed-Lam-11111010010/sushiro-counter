@@ -7,6 +7,7 @@ Runs in a fresh temporary clone so the user's local worktree remains untouched.
 from __future__ import annotations
 
 import argparse
+import errno
 import hashlib
 import json
 import os
@@ -15,6 +16,7 @@ import subprocess
 import sys
 import tempfile
 from contextlib import contextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 
 REPO = "Ed-Lam-11111010010/sushiro-counter"
@@ -115,19 +117,50 @@ def existing_pr(branch: str) -> dict | None:
 
 @contextmanager
 def exclusive_lock(directory: Path):
-    lock_file = directory / "scan.lock"
+    """Use an OS-held lock, released even when the process is killed.
+
+    The persistent file is NOT a running-process indicator. Never delete it
+    to unlock: doing so can give concurrent scanners different file handles.
+    A new filename isolates this implementation from legacy scan.lock files.
+    """
+    lock_file = directory / "scan.v2.lock"
     try:
-        fd = os.open(lock_file, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-    except FileExistsError as exc:
-        raise RuntimeError(
-            f"A scan is already running, or a stale lock exists: {lock_file}"
-        ) from exc
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            handle.write(str(os.getpid()))
-        yield
-    finally:
-        lock_file.unlink(missing_ok=True)
+        handle = lock_file.open("a+b")
+    except OSError as exc:
+        raise RuntimeError(f"Cannot open scan lock {lock_file}: {exc}") from exc
+    with handle:
+        handle.seek(0)
+        try:
+            if os.name == "nt":
+                import msvcrt
+                # Windows supports locking a range beyond EOF. No stale PID
+                # or exclusive-create flag is needed, even for an empty file.
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            if exc.errno in (errno.EACCES, errno.EAGAIN, errno.EDEADLK) or getattr(exc, "winerror", None) == 33:
+                raise RuntimeError(f"Another scanner holds the OS lock: {lock_file}") from exc
+            raise RuntimeError(f"Cannot acquire scan lock {lock_file}: {exc}") from exc
+        try:
+            yield
+        finally:
+            # Closing the descriptor also releases the lock on process exit,
+            # including exceptions and forced termination.
+            handle.seek(0)
+            if os.name == "nt":
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+
+def record_run(directory: Path, result: dict) -> None:
+    """Append a timestamped, credential-free status for scheduled runs."""
+    directory.mkdir(parents=True, exist_ok=True)
+    entry = {"timestamp": datetime.now(timezone.utc).isoformat(), **result}
+    with (directory / "scan_runs.jsonl").open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps(entry, ensure_ascii=False) + "\n")
 
 
 def execute(state_dir: Path, *, submit: bool) -> dict:
@@ -264,13 +297,24 @@ def main() -> int:
     parser.add_argument("--state-dir", type=Path, default=root)
     parser.add_argument("--submit-pr", action="store_true", help="Submit review candidates to an experimental Draft PR")
     args = parser.parse_args()
+    state_dir = args.state_dir.expanduser().resolve()
     try:
-        result = execute(args.state_dir, submit=args.submit_pr)
+        result = execute(state_dir, submit=args.submit_pr)
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
         print(f"Local Instagram scan stopped safely: {exc}", file=sys.stderr)
+        try:
+            record_run(state_dir, {"status": "failed", "errorType": type(exc).__name__})
+        except OSError as log_exc:
+            print(f"Could not write scan log: {log_exc}", file=sys.stderr)
+        return 1
+    try:
+        record_run(state_dir, result)
+    except OSError as exc:
+        print(f"Could not write scan log: {exc}", file=sys.stderr)
         return 1
     print(json.dumps(result, ensure_ascii=False, indent=2))
-    return 0
+    # A source outage must not look like a successful scheduled scan.
+    return 2 if result["status"] == "source-incomplete" else 0
 
 
 if __name__ == "__main__":

@@ -32,12 +32,17 @@ if ($LASTEXITCODE -ne 0) {
     throw "GitHub CLI is not authenticated. Run gh auth login, then gh auth setup-git."
 }
 
+$existingTask = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
+if ($existingTask -and $existingTask.State -eq "Running") {
+    throw "The scan is running; stop it or let it finish before updating the runner."
+}
+
 $installDir = Join-Path $env:LOCALAPPDATA "SushiroCounterInstagram"
 New-Item -ItemType Directory -Force -Path $installDir | Out-Null
 $installed = Join-Path $installDir "local_instagram_bridge.py"
 Copy-Item -LiteralPath $source -Destination $installed -Force
 
-$arguments = '"' + $installed + '" --submit-pr'
+$arguments = '"' + $installed + '" --state-dir "' + $installDir + '" --submit-pr'
 $action = New-ScheduledTaskAction -Execute $PythonExe -Argument $arguments -WorkingDirectory $installDir
 $trigger = New-ScheduledTaskTrigger -Daily -At ([datetime]::ParseExact($Time, "HH:mm", $null))
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 20)
@@ -49,6 +54,6 @@ Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Pr
 Write-Output "Created/updated Windows task: $TaskName"
 Write-Output "Windows local scan time: $Time (computer must be awake and user logged in)"
 Write-Output "Runner installed at: $installed"
-Write-Output "To dry-run now: python scripts/local_instagram_bridge.py"
+Write-Output ("To dry-run now: python " + '"' + $installed + '"')
 Write-Output "To check task: Get-ScheduledTask -TaskName $TaskName"
 Write-Output ('To remove task: Unregister-ScheduledTask -TaskName ' + $TaskName + ' -Confirm:$false')
