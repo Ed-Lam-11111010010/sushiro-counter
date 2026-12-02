@@ -449,9 +449,9 @@ def seasonal_is_active(category: str, today: date) -> bool:
     return today < next_month
 
 
-def make_menu(existing: dict[str, object]) -> dict[str, object]:
+def make_menu(existing: dict[str, object], *, today: date | None = None) -> dict[str, object]:
     existing_ids = load_existing_ids(existing)
-    today = datetime.now(HONG_KONG_TZ).date()
+    today = today if today is not None else datetime.now(HONG_KONG_TZ).date()
     promotion_data, promotion_config_valid = load_promotion_data()
     noodles = fetch_items(SOURCE_URLS["麵類・湯類"])
     sides = fetch_items(SOURCE_URLS["副餐類"])
@@ -499,7 +499,7 @@ def make_menu(existing: dict[str, object]) -> dict[str, object]:
         "schemaVersion": 1,
         "region": "hk",
         "currency": "HKD",
-        "updatedAt": datetime.now(HONG_KONG_TZ).strftime("%Y-%m-%d"),
+        "updatedAt": today.isoformat(),
         "source": source_urls,
         "categories": categories,
     }
