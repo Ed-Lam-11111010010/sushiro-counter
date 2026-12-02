@@ -236,9 +236,16 @@ class PromotionDataTests(unittest.TestCase):
             with patch.object(update_menu, "PROMOTIONS_PATH", path), patch.object(
                 update_menu, "fetch_items", side_effect=fake_fetch
             ):
-                result = update_menu.make_menu(existing)
+                before = update_menu.make_menu(existing, today=update_menu.date(2026, 11, 30))
+                starts = update_menu.make_menu(existing, today=update_menu.date(2026, 12, 1))
+                during = update_menu.make_menu(existing, today=update_menu.date(2026, 12, 2))
+                after = update_menu.make_menu(existing, today=update_menu.date(2027, 1, 1))
 
-        self.assertEqual(result["categories"][category][0]["id"], "old-special")
+        self.assertEqual(before["categories"][category][0]["id"], "old-special")
+        self.assertEqual(starts["categories"][category][0]["id"], "future-item")
+        self.assertEqual(during["categories"][category][0]["id"], "future-item")
+        self.assertNotIn(category, after["categories"])
+        self.assertEqual(starts["updatedAt"], "2026-12-01")
 
     def test_expired_and_rejected_promotions_do_not_preserve_old_month_data_forever(self):
         category = "期間限定・2026年10月已結束活動"
