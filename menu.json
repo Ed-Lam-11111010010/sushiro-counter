@@ -2,13 +2,14 @@
   "schemaVersion": 1,
   "region": "hk",
   "currency": "HKD",
-  "updatedAt": "2026-11-09",
+  "updatedAt": "2026-12-02",
   "source": [
     "https://sushirohk.com.hk/tc/menu.php?cid=11&wid=5",
     "https://sushirohk.com.hk/tc/menu.php?cid=13&wid=5",
     "https://sushirohk.com.hk/tc/menu.php?cid=15&wid=5",
     "https://www.instagram.com/sushiro.hk/",
-    "https://sushirohk.com.hk/tc/index.php"
+    "https://sushirohk.com.hk/tc/index.php",
+    "https://www.instagram.com/p/Dfn7uyiCgAt/"
   ],
   "categories": {
     "麵類・湯類": [
@@ -192,6 +193,11 @@
         "price": 13
       },
       {
+        "id": "item_a0744f1694",
+        "name": "意大利芝士蒙布朗蛋糕",
+        "price": 17
+      },
+      {
         "id": "choco_montblanc",
         "name": "朱古力蒙布朗蛋糕",
         "price": 17
@@ -230,6 +236,11 @@
         "id": "choco_berry_parfait",
         "name": "朱古力香莓芭菲",
         "price": 27
+      },
+      {
+        "id": "item_15b7906677",
+        "name": "美粒果酷兒@白提子汁飲品",
+        "price": 6
       }
     ],
     "飲料": [
@@ -379,6 +390,30 @@
         "id": "abalone_liver_tempura_platter",
         "name": "汁煮鮑魚與鮑魚肝天婦羅盛(大)",
         "price": 88
+      }
+    ],
+    "期間限定・咒術迴戰聯乘（2026年11月17日起）": [
+      {
+        "id": "jujutsu_salt_marinated_albacore_202611",
+        "name": "大切鹽味醬漬長鰭吞拿魚",
+        "price": 17
+      },
+      {
+        "id": "jujutsu_black_sesame_mille_crepe_202611",
+        "name": "黑芝麻千層蛋糕",
+        "price": 38
+      },
+      {
+        "id": "jujutsu_drink_set_202611",
+        "name": "聯乘飲品套裝",
+        "price": 59
+      }
+    ],
+    "期間限定・咒術迴戰聯乘（2026年12月1日起）": [
+      {
+        "id": "jujutsu_surf_clam_nori_flying_fish_roe_202612",
+        "name": "特盛海灣貝海苔包配飛魚子",
+        "price": 17
       }
     ]
   }

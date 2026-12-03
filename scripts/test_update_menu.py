@@ -66,6 +66,27 @@ class PromotionDataTests(unittest.TestCase):
         self.assertIn("期間限定・赤醋飯祭同場加映（2026年11月24日至2026年12月1日）", categories)
         self.assertEqual(categories["期間限定・赤醋飯祭同場加映（2026年11月24日至2026年12月1日）"][0]["id"], "salt_grilled_wagyu_short_rib")
 
+    def test_approved_jujutsu_offsite_promotions_follow_item_start_dates(self):
+        data = json.loads(update_menu.PROMOTIONS_PATH.read_text(encoding="utf-8"))
+        approved = [p for p in data["promotions"] if p["id"].startswith("jujutsu-")]
+        self.assertEqual(len(approved), 2)
+        self.assertTrue(all(p["verificationStatus"] == "verified" for p in approved))
+        self.assertTrue(all(item["verificationStatus"] == "verified" for p in approved for item in p["items"]))
+        self.assertTrue(all("instagram.com/p/" in p["sourceUrls"][0] for p in approved))
+        today = update_menu.active_promotion_categories(data, update_menu.date(2026, 11, 22))
+        future = update_menu.active_promotion_categories(data, update_menu.date(2026, 12, 1))
+        first_category = "期間限定・咒術迴戰聯乘（2026年11月17日起）"
+        second_category = "期間限定・咒術迴戰聯乘（2026年12月1日起）"
+        self.assertEqual([(i["id"], i["price"]) for i in today[first_category]], [
+            ("jujutsu_salt_marinated_albacore_202611", 17),
+            ("jujutsu_black_sesame_mille_crepe_202611", 38),
+            ("jujutsu_drink_set_202611", 59),
+        ])
+        self.assertNotIn(second_category, today)
+        self.assertEqual(len(future[second_category]), 1)
+        self.assertEqual(future[second_category][0]["price"], 17)
+        self.assertFalse(any("襟章" in i["name"] or "立牌" in i["name"] for items in future.values() for i in items))
+
     def test_until_sold_out_promotion_does_not_expire_at_month_end(self):
         promotion = {
             "id": "until-sold-out",
@@ -262,6 +283,65 @@ class PromotionDataTests(unittest.TestCase):
                     result = update_menu.make_menu(existing)
 
                 self.assertNotIn(category, result["categories"])
+
+
+
+class FallbackSyncRegressionTests(unittest.TestCase):
+    def test_current_fallback_without_semicolon_is_replaced_and_idempotent(self):
+        """Regression for the production failure on 2026-11-23."""
+        original = update_menu.INDEX_PATH.read_text(encoding="utf-8")
+        self.assertIn("const FALLBACK_OTHER_ITEMS = ", original)
+        self.assertIn("\n\nlet OTHER_ITEMS = FALLBACK_OTHER_ITEMS;", original)
+        menu = json.loads(update_menu.MENU_PATH.read_text(encoding="utf-8"))
+        categories = dict(menu["categories"])
+        categories["期間限定・未來上架的測試菜式"] = [
+            {"id": "new-seasonal-regression", "name": "測試新品", "price": 27}
+        ]
+
+        with tempfile.TemporaryDirectory() as directory:
+            index = Path(directory) / "index.html"
+            index.write_text(original, encoding="utf-8")
+            with patch.object(update_menu, "INDEX_PATH", index):
+                changed = update_menu.sync_fallback_menu({"categories": categories})
+                self.assertTrue(changed)
+                updated = index.read_text(encoding="utf-8")
+                prefix, remainder = original.split("const FALLBACK_OTHER_ITEMS = ", 1)
+                suffix = "let OTHER_ITEMS = FALLBACK_OTHER_ITEMS;" + remainder.split(
+                    "let OTHER_ITEMS = FALLBACK_OTHER_ITEMS;", 1
+                )[1]
+                self.assertTrue(updated.startswith(prefix))
+                self.assertTrue(updated.endswith(suffix))
+                body = updated.split("const FALLBACK_OTHER_ITEMS = ", 1)[1].split(
+                    ";\n\nlet OTHER_ITEMS = FALLBACK_OTHER_ITEMS;", 1
+                )[0]
+                self.assertEqual(json.loads(body), categories)
+                self.assertFalse(update_menu.sync_fallback_menu({"categories": categories}))
+
+    def test_old_fallback_semicolon_is_also_supported(self):
+        old = (
+            "const FALLBACK_OTHER_ITEMS = {\n"
+            "  '舊分類': [{ id:'old-item', name:'舊菜', price:12 }]\n"
+            "};\n\nlet OTHER_ITEMS = FALLBACK_OTHER_ITEMS;\n"
+            "// important UI code remains unchanged\n"
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            index = Path(directory) / "index.html"
+            index.write_text(old, encoding="utf-8")
+            categories = {"副餐類": [{"id": "new-item", "name": "新菜", "price": 22}]}
+            with patch.object(update_menu, "INDEX_PATH", index):
+                self.assertTrue(update_menu.sync_fallback_menu({"categories": categories}))
+            self.assertIn("新菜", index.read_text(encoding="utf-8"))
+            self.assertIn("// important UI code remains unchanged", index.read_text(encoding="utf-8"))
+
+    def test_missing_or_duplicate_fallback_anchor_fails_without_write(self):
+        with tempfile.TemporaryDirectory() as directory:
+            index = Path(directory) / "index.html"
+            text = "const FALLBACK_OTHER_ITEMS = {};\n\n// Missing second anchor\n"
+            index.write_text(text, encoding="utf-8")
+            with patch.object(update_menu, "INDEX_PATH", index):
+                with self.assertRaisesRegex(ValueError, "Could not locate"):
+                    update_menu.sync_fallback_menu({"categories": {"副餐類": [{"id":"x","name":"品項","price":1}]}})
+            self.assertEqual(index.read_text(encoding="utf-8"), text)
 
 
 if __name__ == "__main__":
