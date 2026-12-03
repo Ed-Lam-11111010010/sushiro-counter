@@ -1,0 +1,184 @@
+{
+  "baseHead": "d0707ff2790e869e8aeb255aebfb13bd0faf7f20",
+  "candidateHead": "57352c45f9682028d6b9802cb421e4ba3687da66",
+  "candidatePullRequests": [
+    27
+  ],
+  "completeDiscovery": false,
+  "diff": {
+    "addedPromotionIds": [
+      "instagram-campaign-ea41d2804c7877d5-2026-12-02"
+    ],
+    "beforeSha256": "36a6acede46a1ed817e14ff67907220f9b45cff6820842856076f075db6c7ce8",
+    "existingPromotionCount": 4,
+    "mode": "dry-run",
+    "policyVersion": "sushiro-instagram-autopublish-v2",
+    "promotionsPath": "data/promotions.json",
+    "proposedPromotionCount": 5,
+    "proposedSha256": "0b2e66bd7e6a55d2fcc1dfeb3ea73aa34adc38cdfb2ecdce5f44884c8fd19f64",
+    "removedPromotionIds": [],
+    "schemaVersion": 1,
+    "updatedVerifiedPromotionIds": [],
+    "wouldChangePromotions": true
+  },
+  "policyVersion": "sushiro-instagram-autopublish-v2",
+  "rollbackBase": "d0707ff2790e869e8aeb255aebfb13bd0faf7f20",
+  "schemaVersion": 1,
+  "sha256": {
+    "data/promotions.json": "c01cb0c28b9f07b6f50ccdc06342a733d1e5c9ef3ce64fdffa76e963f9710a1e",
+    "index.html": "ec1d69b935261bf18a009d816144577aa5d1cfe85cf083a186160b393e6a5378",
+    "menu.json": "d8c3d6d20f701d83f194bd46084dbebc402700bad683e8edbd2c6dd12e9e9a18"
+  },
+  "verifiedAt": "2026-12-03T20:13:32+08:00",
+  "sourceVerification": {
+    "method": "direct public HTML GET; no API, cookies, login or private endpoints",
+    "runId": 47103470808,
+    "runUrl": "https://github.com/Ed-Lam-11111010010/sushiro-counter/actions/runs/47103470808",
+    "trustedBaseSha": "d0707ff2790e869e8aeb255aebfb13bd0faf7f20",
+    "profileFetchStatus": "success",
+    "postDiscoveryStatus": "manual_only",
+    "discoveryComplete": false,
+    "posts": [
+      {
+        "expectedPostId": "DgaCXiKnx5J",
+        "url": "https://www.instagram.com/p/DgaCXiKnx5J/",
+        "status": "verified",
+        "httpStatus": 200,
+        "canonicalIdentityMatches": true,
+        "usablePublicMetadata": true,
+        "authorAccount": "sushiro.hk",
+        "publishedAt": "2026-12-01",
+        "captionSha256": "3481ec98ec5760276ef6de7a5afcddbfc57dc53798b2775e597a43b4b0cdc940",
+        "imageCount": 22,
+        "items": [
+          {
+            "name": "「悶絕」鹽燒厚切黑鮪吞拿魚鮫拖羅",
+            "price": null,
+            "priceText": "$34",
+            "currency": null,
+            "itemType": "dish"
+          },
+          {
+            "name": "炙燒焦糖鵝肝",
+            "price": null,
+            "priceText": "$17",
+            "currency": null,
+            "itemType": "dish"
+          },
+          {
+            "name": "碳烤雞頸肉海苔包配柚子胡椒",
+            "price": null,
+            "priceText": "$12",
+            "currency": null,
+            "itemType": "dish"
+          },
+          {
+            "name": "赤鯥雙味（炙燒・醬烤）",
+            "price": null,
+            "priceText": "$17",
+            "currency": null,
+            "itemType": "dish"
+          },
+          {
+            "name": "梳乎厘焦糖醬芭菲",
+            "price": null,
+            "priceText": "$38",
+            "currency": null,
+            "itemType": "dish"
+          },
+          {
+            "name": "周打蜆肉烏冬",
+            "price": null,
+            "priceText": "$36",
+            "currency": null,
+            "itemType": "dish"
+          },
+          {
+            "name": "寒鰤魚",
+            "price": null,
+            "priceText": "$17",
+            "currency": null,
+            "itemType": "dish"
+          },
+          {
+            "name": "寒鰤魚配柚子醋啫喱拌麻油蘿蔔蓉",
+            "price": null,
+            "priceText": "$22",
+            "currency": null,
+            "itemType": "dish"
+          },
+          {
+            "name": "寒鰤魚腩",
+            "price": null,
+            "priceText": "$17",
+            "currency": null,
+            "itemType": "dish"
+          }
+        ]
+      },
+      {
+        "expectedPostId": "DgZtymAoJF0",
+        "url": "https://www.instagram.com/reel/DgZtymAoJF0/",
+        "status": "verified",
+        "httpStatus": 200,
+        "canonicalIdentityMatches": true,
+        "usablePublicMetadata": true,
+        "authorAccount": "sushiro.hk",
+        "publishedAt": "2026-12-01",
+        "captionSha256": "242c59da57bc974e62d6efc3a696f51bd15e1f0f5af331e914ad1213a8272dbf",
+        "imageCount": 13,
+        "items": [
+          {
+            "name": "「悶絕」鹽燒厚切黑鮪吞拿魚鮫拖羅",
+            "price": null,
+            "priceText": "$34",
+            "currency": null,
+            "itemType": "dish"
+          },
+          {
+            "name": "炙燒焦糖鵝肝",
+            "price": null,
+            "priceText": "$17",
+            "currency": null,
+            "itemType": "dish"
+          },
+          {
+            "name": "碳烤雞頸肉海苔包配柚子胡椒",
+            "price": null,
+            "priceText": "$12",
+            "currency": null,
+            "itemType": "dish"
+          },
+          {
+            "name": "赤鯥雙味（炙燒・醬烤）",
+            "price": null,
+            "priceText": "$17",
+            "currency": null,
+            "itemType": "dish"
+          },
+          {
+            "name": "梳乎厘焦糖醬芭菲",
+            "price": null,
+            "priceText": "$38",
+            "currency": null,
+            "itemType": "dish"
+          },
+          {
+            "name": "柚子胡椒炸軟殼蝦天婦羅",
+            "price": null,
+            "priceText": "$25",
+            "currency": null,
+            "itemType": "dish"
+          },
+          {
+            "name": "周打蜆肉烏冬",
+            "price": null,
+            "priceText": "$36",
+            "currency": null,
+            "itemType": "dish"
+          }
+        ]
+      }
+    ]
+  }
+}

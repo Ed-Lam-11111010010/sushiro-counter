@@ -1,19 +1,11 @@
 {
-  "schemaVersion": 1,
-  "updatedAt": "2026-11-17",
   "promotions": [
     {
-      "id": "red-vinegar-bluefin-2026-11",
-      "category": "期間限定・赤醋飯祭／京都伊根生黑鮪（2026年11月3日起）",
-      "verificationStatus": "verified",
-      "sourceUrls": [
-        "https://www.instagram.com/sushiro.hk/",
-        "https://sushirohk.com.hk/tc/index.php"
-      ],
       "announcementDate": "2026-11-03",
-      "startDate": "2026-11-03",
-      "endDate": null,
       "availability": "售罄前供應；各分店供應情況可能不同。",
+      "category": "期間限定・赤醋飯祭／京都伊根生黑鮪（2026年11月3日起）",
+      "endDate": null,
+      "id": "red-vinegar-bluefin-2026-11",
       "items": [
         {
           "id": "kyoto_ine_bluefin_two",
@@ -99,20 +91,20 @@
           "price": 88,
           "verificationStatus": "verified"
         }
-      ]
-    },
-    {
-      "id": "red-vinegar-bluefin-extra-2026-11",
-      "category": "期間限定・赤醋飯祭同場加映（2026年11月24日至2026年12月1日）",
-      "verificationStatus": "verified",
+      ],
       "sourceUrls": [
         "https://www.instagram.com/sushiro.hk/",
         "https://sushirohk.com.hk/tc/index.php"
       ],
+      "startDate": "2026-11-03",
+      "verificationStatus": "verified"
+    },
+    {
       "announcementDate": "2026-11-17",
-      "startDate": "2026-11-24",
-      "endDate": "2026-12-01",
       "availability": "期間限定；各分店供應情況可能不同。",
+      "category": "期間限定・赤醋飯祭同場加映（2026年11月24日至2026年12月1日）",
+      "endDate": "2026-12-01",
+      "id": "red-vinegar-bluefin-extra-2026-11",
       "items": [
         {
           "id": "salt_grilled_wagyu_short_rib",
@@ -132,18 +124,19 @@
           "price": 22,
           "verificationStatus": "verified"
         }
-      ]
+      ],
+      "sourceUrls": [
+        "https://www.instagram.com/sushiro.hk/",
+        "https://sushirohk.com.hk/tc/index.php"
+      ],
+      "startDate": "2026-11-24",
+      "verificationStatus": "verified"
     },
     {
-      "id": "jujutsu-kolei-food-2026-11-17",
-      "category": "期間限定・咒術迴戰聯乘（2026年11月17日起）",
-      "verificationStatus": "verified",
-      "sourceUrls": [
-        "https://www.instagram.com/p/Dfn7uyiCgAt/"
-      ],
-      "startDate": "2026-11-17",
-      "endDate": null,
       "availability": "全線活動分店（灣仔英皇集團中心店、深水埗西九龍中心店除外），售完即止。聯乘壽司11月17日至12月1日為赤醋飯，12月2日起改為白醋飯；蛋糕及飲品不涉及飯種。",
+      "category": "期間限定・咒術迴戰聯乘（2026年11月17日起）",
+      "endDate": null,
+      "id": "jujutsu-kolei-food-2026-11-17",
       "items": [
         {
           "id": "jujutsu_salt_marinated_albacore_202611",
@@ -163,18 +156,18 @@
           "price": 59,
           "verificationStatus": "verified"
         }
-      ]
-    },
-    {
-      "id": "jujutsu-kolei-scallop-2026-12-01",
-      "category": "期間限定・咒術迴戰聯乘（2026年12月1日起）",
-      "verificationStatus": "verified",
+      ],
       "sourceUrls": [
         "https://www.instagram.com/p/Dfn7uyiCgAt/"
       ],
-      "startDate": "2026-12-01",
-      "endDate": null,
+      "startDate": "2026-11-17",
+      "verificationStatus": "verified"
+    },
+    {
       "availability": "全線活動分店（灣仔英皇集團中心店、深水埗西九龍中心店除外），售完即止。12月1日為赤醋飯，12月2日起改為白醋飯。",
+      "category": "期間限定・咒術迴戰聯乘（2026年12月1日起）",
+      "endDate": null,
+      "id": "jujutsu-kolei-scallop-2026-12-01",
       "items": [
         {
           "id": "jujutsu_surf_clam_nori_flying_fish_roe_202612",
@@ -182,7 +175,314 @@
           "price": 17,
           "verificationStatus": "verified"
         }
-      ]
+      ],
+      "sourceUrls": [
+        "https://www.instagram.com/p/Dfn7uyiCgAt/"
+      ],
+      "startDate": "2026-12-01",
+      "verificationStatus": "verified"
+    },
+    {
+      "announcementDate": "2026-12-01",
+      "availability": "售完即止；分店供應以官方公告為準。",
+      "branchScope": "all-hk",
+      "campaignKey": "campaign-ea41d2804c7877d5",
+      "campaignLabel": "冬日拖羅祭",
+      "category": "期間限定・冬日拖羅祭・2026-12-02",
+      "endDate": null,
+      "id": "instagram-campaign-ea41d2804c7877d5-2026-12-02",
+      "items": [
+        {
+          "id": "ig_campaign-ea41d2804c7877d5_3d86928c6d",
+          "name": "「悶絕」鹽燒厚切黑鮪吞拿魚鮫拖羅",
+          "price": 34,
+          "saleEvidence": {
+            "branchText": "於全線分店有售",
+            "startDateText": "12 月 2 日",
+            "stockText": "期間限定商品數量有限，售完即止"
+          },
+          "verificationEvidence": {
+            "authorEvidence": {
+              "account": "sushiro.hk",
+              "confidence": "high",
+              "evidenceText": "sushiro.hk",
+              "sourceField": "author"
+            },
+            "captionSha256": "d8845e4d08932824e6dc091ae46f1430703ac3f073ea4519b1eee3a099535402",
+            "currencyInference": "trusted-HK-official-account-context; not-explicit-HKD",
+            "nameAndPriceEvidence": "🍣「悶絕」鹽燒厚切黑鮪吞拿魚鮫拖羅｜$34",
+            "source": "official-hk-context",
+            "sourceUrl": "https://www.instagram.com/reel/DgZtymAoJF0/",
+            "text": "$34"
+          },
+          "verificationStatus": "verified"
+        },
+        {
+          "id": "ig_campaign-ea41d2804c7877d5_b7bd54c9c4",
+          "name": "周打蜆肉烏冬",
+          "price": 36,
+          "saleEvidence": {
+            "branchText": "於全線分店有售",
+            "startDateText": "12 月 2 日",
+            "stockText": "期間限定商品數量有限，售完即止"
+          },
+          "verificationEvidence": {
+            "authorEvidence": {
+              "account": "sushiro.hk",
+              "confidence": "high",
+              "evidenceText": "sushiro.hk",
+              "sourceField": "author"
+            },
+            "captionSha256": "d8845e4d08932824e6dc091ae46f1430703ac3f073ea4519b1eee3a099535402",
+            "currencyInference": "trusted-HK-official-account-context; not-explicit-HKD",
+            "nameAndPriceEvidence": "殼蝦天婦羅｜$25 🍣周打蜆肉烏冬｜$36",
+            "source": "official-hk-context",
+            "sourceUrl": "https://www.instagram.com/reel/DgZtymAoJF0/",
+            "text": "$36"
+          },
+          "verificationStatus": "verified"
+        },
+        {
+          "id": "ig_campaign-ea41d2804c7877d5_91156fbc85",
+          "name": "寒鰤魚",
+          "price": 17,
+          "saleEvidence": {
+            "branchText": "於全線分店有售",
+            "startDateText": "12 月 2 日",
+            "stockText": "期間限定商品數量有限，售完即止"
+          },
+          "verificationEvidence": {
+            "authorEvidence": {
+              "account": "sushiro.hk",
+              "confidence": "high",
+              "evidenceText": "sushiro.hk",
+              "sourceField": "author"
+            },
+            "captionSha256": "ea421b32d200b98777fe8c8ddf7b85ec09d2a5aeb71513a4f4d7dc57fc358dd6",
+            "currencyInference": "trusted-HK-official-account-context; not-explicit-HKD",
+            "nameAndPriceEvidence": "打蜆肉烏冬｜$36 🍣寒鰤魚｜$17",
+            "source": "official-hk-context",
+            "sourceUrl": "https://www.instagram.com/p/DgaCXiKnx5J/",
+            "text": "$17"
+          },
+          "verificationStatus": "verified"
+        },
+        {
+          "id": "ig_campaign-ea41d2804c7877d5_f5e13b3c73",
+          "name": "寒鰤魚腩",
+          "price": 17,
+          "saleEvidence": {
+            "branchText": "於全線分店有售",
+            "startDateText": "12 月 2 日",
+            "stockText": "期間限定商品數量有限，售完即止"
+          },
+          "verificationEvidence": {
+            "authorEvidence": {
+              "account": "sushiro.hk",
+              "confidence": "high",
+              "evidenceText": "sushiro.hk",
+              "sourceField": "author"
+            },
+            "captionSha256": "ea421b32d200b98777fe8c8ddf7b85ec09d2a5aeb71513a4f4d7dc57fc358dd6",
+            "currencyInference": "trusted-HK-official-account-context; not-explicit-HKD",
+            "nameAndPriceEvidence": "麻油蘿蔔蓉｜$22 🍣寒鰤魚腩｜$17",
+            "source": "official-hk-context",
+            "sourceUrl": "https://www.instagram.com/p/DgaCXiKnx5J/",
+            "text": "$17"
+          },
+          "verificationStatus": "verified"
+        },
+        {
+          "id": "ig_campaign-ea41d2804c7877d5_ac6c99f010",
+          "name": "寒鰤魚配柚子醋啫喱拌麻油蘿蔔蓉",
+          "price": 22,
+          "saleEvidence": {
+            "branchText": "於全線分店有售",
+            "startDateText": "12 月 2 日",
+            "stockText": "期間限定商品數量有限，售完即止"
+          },
+          "verificationEvidence": {
+            "authorEvidence": {
+              "account": "sushiro.hk",
+              "confidence": "high",
+              "evidenceText": "sushiro.hk",
+              "sourceField": "author"
+            },
+            "captionSha256": "ea421b32d200b98777fe8c8ddf7b85ec09d2a5aeb71513a4f4d7dc57fc358dd6",
+            "currencyInference": "trusted-HK-official-account-context; not-explicit-HKD",
+            "nameAndPriceEvidence": "🍣寒鰤魚｜$17 🍣寒鰤魚配柚子醋啫喱拌麻油蘿蔔蓉｜$22",
+            "source": "official-hk-context",
+            "sourceUrl": "https://www.instagram.com/p/DgaCXiKnx5J/",
+            "text": "$22"
+          },
+          "verificationStatus": "verified"
+        },
+        {
+          "id": "ig_campaign-ea41d2804c7877d5_828d60a381",
+          "name": "柚子胡椒炸軟殼蝦天婦羅",
+          "price": 25,
+          "saleEvidence": {
+            "branchText": "於全線分店有售",
+            "startDateText": "12 月 2 日",
+            "stockText": "期間限定商品數量有限，售完即止"
+          },
+          "verificationEvidence": {
+            "authorEvidence": {
+              "account": "sushiro.hk",
+              "confidence": "high",
+              "evidenceText": "sushiro.hk",
+              "sourceField": "author"
+            },
+            "captionSha256": "d8845e4d08932824e6dc091ae46f1430703ac3f073ea4519b1eee3a099535402",
+            "currencyInference": "trusted-HK-official-account-context; not-explicit-HKD",
+            "nameAndPriceEvidence": "焦糖醬芭菲｜$38 🍣柚子胡椒炸軟殼蝦天婦羅｜$25",
+            "source": "official-hk-context",
+            "sourceUrl": "https://www.instagram.com/reel/DgZtymAoJF0/",
+            "text": "$25"
+          },
+          "verificationStatus": "verified"
+        },
+        {
+          "id": "ig_campaign-ea41d2804c7877d5_8afd85e2f5",
+          "name": "梳乎厘焦糖醬芭菲",
+          "price": 38,
+          "saleEvidence": {
+            "branchText": "於全線分店有售",
+            "startDateText": "12 月 2 日",
+            "stockText": "期間限定商品數量有限，售完即止"
+          },
+          "verificationEvidence": {
+            "authorEvidence": {
+              "account": "sushiro.hk",
+              "confidence": "high",
+              "evidenceText": "sushiro.hk",
+              "sourceField": "author"
+            },
+            "captionSha256": "d8845e4d08932824e6dc091ae46f1430703ac3f073ea4519b1eee3a099535402",
+            "currencyInference": "trusted-HK-official-account-context; not-explicit-HKD",
+            "nameAndPriceEvidence": "燒・醬烤）｜$17 🍣梳乎厘焦糖醬芭菲｜$38",
+            "source": "official-hk-context",
+            "sourceUrl": "https://www.instagram.com/reel/DgZtymAoJF0/",
+            "text": "$38"
+          },
+          "verificationStatus": "verified"
+        },
+        {
+          "id": "ig_campaign-ea41d2804c7877d5_0ac8ffb9f3",
+          "name": "炙燒焦糖鵝肝",
+          "price": 17,
+          "saleEvidence": {
+            "branchText": "於全線分店有售",
+            "startDateText": "12 月 2 日",
+            "stockText": "期間限定商品數量有限，售完即止"
+          },
+          "verificationEvidence": {
+            "authorEvidence": {
+              "account": "sushiro.hk",
+              "confidence": "high",
+              "evidenceText": "sushiro.hk",
+              "sourceField": "author"
+            },
+            "captionSha256": "d8845e4d08932824e6dc091ae46f1430703ac3f073ea4519b1eee3a099535402",
+            "currencyInference": "trusted-HK-official-account-context; not-explicit-HKD",
+            "nameAndPriceEvidence": "拿魚鮫拖羅｜$34 🍣炙燒焦糖鵝肝｜$17",
+            "source": "official-hk-context",
+            "sourceUrl": "https://www.instagram.com/reel/DgZtymAoJF0/",
+            "text": "$17"
+          },
+          "verificationStatus": "verified"
+        },
+        {
+          "id": "ig_campaign-ea41d2804c7877d5_802b34e356",
+          "name": "碳烤雞頸肉海苔包配柚子胡椒",
+          "price": 12,
+          "saleEvidence": {
+            "branchText": "於全線分店有售",
+            "startDateText": "12 月 2 日",
+            "stockText": "期間限定商品數量有限，售完即止"
+          },
+          "verificationEvidence": {
+            "authorEvidence": {
+              "account": "sushiro.hk",
+              "confidence": "high",
+              "evidenceText": "sushiro.hk",
+              "sourceField": "author"
+            },
+            "captionSha256": "d8845e4d08932824e6dc091ae46f1430703ac3f073ea4519b1eee3a099535402",
+            "currencyInference": "trusted-HK-official-account-context; not-explicit-HKD",
+            "nameAndPriceEvidence": "燒焦糖鵝肝｜$17 🍣碳烤雞頸肉海苔包配柚子胡椒｜$12",
+            "source": "official-hk-context",
+            "sourceUrl": "https://www.instagram.com/reel/DgZtymAoJF0/",
+            "text": "$12"
+          },
+          "verificationStatus": "verified"
+        },
+        {
+          "id": "ig_campaign-ea41d2804c7877d5_836b181923",
+          "name": "赤鯥雙味（炙燒・醬烤）",
+          "price": 17,
+          "saleEvidence": {
+            "branchText": "於全線分店有售",
+            "startDateText": "12 月 2 日",
+            "stockText": "期間限定商品數量有限，售完即止"
+          },
+          "verificationEvidence": {
+            "authorEvidence": {
+              "account": "sushiro.hk",
+              "confidence": "high",
+              "evidenceText": "sushiro.hk",
+              "sourceField": "author"
+            },
+            "captionSha256": "d8845e4d08932824e6dc091ae46f1430703ac3f073ea4519b1eee3a099535402",
+            "currencyInference": "trusted-HK-official-account-context; not-explicit-HKD",
+            "nameAndPriceEvidence": "配柚子胡椒｜$12 🍣赤鯥雙味（炙燒・醬烤）｜$17",
+            "source": "official-hk-context",
+            "sourceUrl": "https://www.instagram.com/reel/DgZtymAoJF0/",
+            "text": "$17"
+          },
+          "verificationStatus": "verified"
+        }
+      ],
+      "lifecycle": {
+        "revalidationIntervalDays": 1
+      },
+      "sourceUrls": [
+        "https://www.instagram.com/p/DgaCXiKnx5J/",
+        "https://www.instagram.com/reel/DgZtymAoJF0/"
+      ],
+      "startDate": "2026-12-02",
+      "supplyCondition": "until-sold-out",
+      "verificationAudit": {
+        "availabilityEvidenceText": "期間限定商品數量有限，售完即止",
+        "branchEvidenceText": "於全線分店有售",
+        "dateEvidenceText": "12 月 2 日",
+        "method": "evidence-gated-instagram-policy",
+        "observedAt": null,
+        "policyVersion": "sushiro-instagram-autopublish-v2",
+        "sourceFingerprint": "ee07e640f7e0605cd8daf3f58c85d39006176c6d68098ce8176dbec10d009c23",
+        "sourceHistory": [
+          {
+            "availabilityEvidenceText": "期間限定商品數量有限，售完即止",
+            "branchEvidenceText": "於全線分店有售",
+            "dateEvidenceText": "12 月 2 日",
+            "observedAt": null,
+            "sourceFingerprint": "ee07e640f7e0605cd8daf3f58c85d39006176c6d68098ce8176dbec10d009c23",
+            "sourcePostId": "DgZtymAoJF0",
+            "sourcePostIds": [
+              "DgZtymAoJF0",
+              "DgaCXiKnx5J"
+            ]
+          }
+        ],
+        "sourcePostId": "DgZtymAoJF0",
+        "sourcePostIds": [
+          "DgZtymAoJF0",
+          "DgaCXiKnx5J"
+        ]
+      },
+      "verificationStatus": "verified"
     }
-  ]
+  ],
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-03"
 }
