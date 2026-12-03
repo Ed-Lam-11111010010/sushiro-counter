@@ -113,7 +113,15 @@ completes, the proven alternative is the local Windows scanner in read-only mode
 writing only local state, candidate, and report files. Candidate submission uses
 the review-only bridge, never a production release credential.
 
-Repository settings were read directly from GitHub on 2026-12-03:
+On 2026-12-04, the installed Windows task was run once with its temporary dry-run
+option. It exposed 12 profile links, completed discovery, and wrote a fresh report
+and checkpoint without submitting a candidate PR. The exact-head GitHub read-only
+source-check workflow also completed, but its report said the Instagram profile was
+unavailable and that the checkpoint was not advanced. A green workflow therefore
+does not imply that hosted Instagram discovery succeeded; the local Windows path
+remains the reliable source in this environment.
+
+Repository settings were read directly from GitHub on 2026-12-04:
 
 - `master` has no branch protection or ruleset. The required Ubuntu and Windows
   checks are defined and exercised by PR CI, but are not configured as required
