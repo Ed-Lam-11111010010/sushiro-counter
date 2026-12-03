@@ -41,8 +41,8 @@ OVERLAP_DAYS = 7
 EXTRACTION_VERSION = "instagram-caption-v3"
 HONG_KONG_TZ = timezone(timedelta(hours=8), "Asia/Hong_Kong")
 
-POST_PATH_RE = re.compile(r"^/(p|reel|tv)/([^/?#]+)/?$", re.IGNORECASE)
-OWNER_POST_PATH_RE = re.compile(r"^/([^/?#]+)/((?:p|reel|tv))/([^/?#]+)/?$", re.IGNORECASE)
+POST_PATH_RE = re.compile(r"^/(p|reel|tv)/([A-Za-z0-9_-]{1,32})/?$", re.IGNORECASE)
+OWNER_POST_PATH_RE = re.compile(r"^/([^/?#]+)/((?:p|reel|tv))/([A-Za-z0-9_-]{1,32})/?$", re.IGNORECASE)
 HKD_PRICE_RE = re.compile(r"(?:HK\s*\$|HKD)\s*(\d+(?:\.\d+)?)", re.IGNORECASE)
 CAPTION_PRICE_RE = re.compile(r"(?P<marker>HK\s*\$|HKD|\$)\s*(?P<amount>\d+(?:\.\d+)?)", re.IGNORECASE)
 AMBIGUOUS_PRICE_RE = re.compile(r"(?:^|[^A-Za-z])\$\s*\d+(?:\.\d+)?")
@@ -96,10 +96,17 @@ def canonical_post_id(post_url: str) -> str:
     return parts[1] if len(parts) == 2 else ""
 
 
+def caption_body(caption: str) -> str:
+    return re.sub(
+        r"^(?:(?:[\d,.]+ likes?(?:, [\d,.]+ comments?)? - )?)@?sushiro\.hk\s+(?:建立於|on)\s+[^:]+:\s*",
+        "", normalize(caption), count=1, flags=re.IGNORECASE,
+    )
+
+
 def content_fingerprint(caption: str, image_urls: list[str]) -> str:
     # Public OG descriptions include changing engagement counters. CDN
     # signatures and edge servers also rotate without a media edit.
-    body = re.sub(r'^.*?\bsushiro\.hk\s+(?:建立於|on)\s+[^:]+:\s*', "", normalize(caption), count=1)
+    body = caption_body(caption)
     media = {parsed.path if (parsed.hostname or "").endswith(".cdninstagram.com") else url
              for url in image_urls if (parsed := urlparse(url))}
     payload = json.dumps(
@@ -245,6 +252,11 @@ def extract_author_evidence(metadata: dict[str, str]) -> dict[str, str] | None:
                 "evidenceText": value[:100],
                 "confidence": "high",
             }
+        if field == "og:description" and not re.match(
+            r"^(?:[\d,.]+ likes?(?:, [\d,.]+ comments?)? - )?@?sushiro\.hk\s+(?:建立於|created|on\s+instagram)",
+            value, re.IGNORECASE,
+        ):
+            continue
         match = re.search(
             r"(?:^|[-–—]\s*|\()@?sushiro\.hk\s*(?:\)|\s+(?:建立於|created|on\s+instagram)\b)",
             value,
@@ -296,6 +308,8 @@ def fetch_public(url: str) -> str:
         },
     )
     with urlopen(request, timeout=25) as response:
+        if canonical_post_url(url) == url and canonical_post_url(response.geturl()) != url:
+            raise ValueError("Public Instagram post redirected away from its canonical identity")
         return response.read().decode("utf-8", errors="strict")
 
 
@@ -616,6 +630,46 @@ def is_purchase_threshold_name(name: str) -> bool:
     return bool(re.search(r"消費滿|消费满|即可加購|即可加购|最多可加購|最多可加购", name))
 
 
+def campaign_footer(caption: str, published: date | None) -> dict[str, object]:
+    """Only a named, explicit footer can apply to every stand-alone price row."""
+    pattern = (
+        r"🔸\s*【(?P<label>[\u3400-\u9fff]{3,24})】\s*限定商品\s*"
+        r"(?P<date>\d{1,2}\s*月\s*\d{1,2}\s*日)(?:[（(][一二三四五六日][）)])?\s*起[，,]\s*"
+        r"(?P<branch>於全線分店有售)\s*🔸\s*(?P<stock>期間限定商品數量有限[，,]\s*售完即止)"
+        r'(?=\s*(?:🔸|[—═]|["。]|$))'
+    )
+    matches = list(re.finditer(pattern, caption))
+    if len(matches) != 1 or published is None or SALE_PERIOD_RE.search(caption):
+        return {}
+    match = matches[0]
+    if CAPTION_PRICE_RE.search(caption, match.end()):
+        return {}
+    if any(m.end() != match.end("date")
+           for m in CHINESE_DATE_RE.finditer(caption)) or ISO_DATE_RE.search(caption):
+        return {}
+    if caption_branch_evidence(caption)["branchScope"] != "all-hk":
+        return {}
+    start, end = parse_date_window(match["date"], published_date=published, today=published)
+    if not start or end or abs((date.fromisoformat(start) - published).days) > 30:
+        return {}
+    return {"campaignLabel": match["label"], "startDate": start, "endDate": None,
+            "dateConfidence": "explicit-section", "dateEvidenceText": match["date"],
+            "branchScope": "all-hk", "branchEvidenceText": match["branch"],
+            "supplyCondition": "until-sold-out", "availabilityEvidenceText": match["stock"],
+            "dateReviewRequired": False}
+
+
+def apply_campaign_evidence(item: dict, evidence: dict) -> dict:
+    if not evidence or item.get("priceEvidenceSource") != "caption":
+        return item
+    # Require a literal named price row, not a price from surrounding prose.
+    quote = str(item.get("priceEvidenceQuote", ""))
+    line = normalize(str(item.get("priceEvidenceText", "")))
+    if quote and re.search(re.escape(item["name"]) + r"\s*[｜|]\s*" + re.escape(quote) + r"$", line):
+        return {**item, **evidence}
+    return item
+
+
 def parse_caption_items(
     caption: str,
     post_url: str,
@@ -632,7 +686,9 @@ def parse_caption_items(
         published_date=published_date,
         today=today,
     )
-    reasons.extend(date_reasons)
+    evidence = campaign_footer(caption, published_date)
+    if not evidence:
+        reasons.extend(date_reasons)
     for index, match in enumerate(price_matches):
         previous_price_end = price_matches[index - 1].end() if index else 0
         name = caption_item_name(caption, match, previous_price_end)
@@ -675,7 +731,7 @@ def parse_caption_items(
             item["priceConfidence"] = "ambiguous-currency"
             reasons.append("A price was present without an explicit HKD marker; its numeric value was not imported.")
         if not any(existing["name"] == name for existing in items):
-            items.append(item)
+            items.append(apply_campaign_evidence(item, evidence))
 
     if AMBIGUOUS_PRICE_RE.search(caption) and not CAPTION_PRICE_RE.search(caption):
         reasons.append("A price was present without an explicit HKD marker; its numeric value was not imported.")

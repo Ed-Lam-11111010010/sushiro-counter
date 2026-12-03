@@ -29,7 +29,7 @@ jobs:
           python-version: "3.x"
 
       - name: Validate updater syntax
-        run: python -m py_compile scripts/update_menu.py scripts/detect_instagram_menu.py scripts/instagram_autopublish.py scripts/local_instagram_bridge.py
+        run: python -m py_compile scripts/update_menu.py scripts/detect_instagram_menu.py scripts/instagram_autopublish.py scripts/local_instagram_bridge.py scripts/instagram_release.py
 
       - name: Validate menu data
         run: python scripts/update_menu.py --check
@@ -64,6 +64,18 @@ jobs:
       - name: Test saved orders and bill recalculation
         run: node --test scripts/test-menu-load.cjs
 
+      - name: Verify campaign staging and rollback
+        run: |
+          python -m unittest discover -s scripts -p 'test_instagram_release.py'
+          python scripts/instagram_release.py fixture --output .cache/release-fixture --base-head "$GITHUB_SHA"
+          SUSHIRO_STAGE_DIR="$PWD/.cache/release-fixture" node --test scripts/test-menu-load.cjs
+      - name: Upload isolated staging bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: instagram-pr27-staged-menu
+          path: .cache/release-fixture
+          if-no-files-found: error
+
       - name: Validate service worker
         run: node --check service-worker.js
 
@@ -82,6 +94,9 @@ jobs:
 
       - name: Test scanner bridge without network or GitHub authentication
         run: python -m unittest discover -s scripts -p 'test_local_instagram_bridge.py'
+
+      - name: Test campaign staging and rollback on Windows
+        run: python -m unittest discover -s scripts -p 'test_instagram_release.py'
 
       - name: Check PowerShell installer syntax without installing a task
         shell: pwsh

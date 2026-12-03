@@ -142,7 +142,7 @@ def validate_policy(policy: dict[str, object]) -> None:
         value = policy.get(key)
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 < value <= 1:
             raise ValueError(f"Policy threshold must be between zero and one: {key}")
-    for key in ("maximumEvidenceAgeHours", "maximumItemsPerRun", "maximumPromotionsPerRun"):
+    for key in ("maximumEvidenceAgeHours", "maximumItemsPerRun", "maximumItemsPerCampaign", "maximumPromotionsPerRun"):
         value = policy.get(key)
         if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
             raise ValueError(f"Policy limit must be a positive integer: {key}")
@@ -156,7 +156,7 @@ def validate_policy(policy: dict[str, object]) -> None:
 
 
 def validate_candidate_document(document: dict[str, object]) -> None:
-    if document.get("schemaVersion") != 1 or not isinstance(document.get("posts"), list):
+    if document.get("schemaVersion") != 1 or not isinstance(document.get("posts"), list) or len(document["posts"]) > 200:
         raise ValueError("Invalid Instagram candidate document")
     if document.get("account") != "sushiro.hk":
         raise ValueError("Candidate document is not for the configured Sushiro HK account")
@@ -557,6 +557,19 @@ def _evaluate_item(
     context_text = item.get("priceText")
     context_match = re.fullmatch(r"\$\s*(\d+(?:\.\d+)?)", context_text.strip()) if isinstance(context_text, str) else None
     live_item_for_context = _live_item_by_name(fresh_post, name)
+    campaign_label = item.get("campaignLabel")
+    campaign_caption_confirmed = bool(
+        campaign_label and live_item_for_context
+        and live_item_for_context.get("campaignLabel") == campaign_label
+        and fresh_post is not None
+        and detector.caption_body(str(post.get("caption", ""))) == detector.caption_body(str(fresh_post["caption"]))
+        and item.get("priceEvidenceQuote") == live_item_for_context.get("priceEvidenceQuote")
+        and item.get("dateEvidenceText") == live_item_for_context.get("dateEvidenceText")
+        and item.get("availabilityEvidenceText") == live_item_for_context.get("availabilityEvidenceText")
+        and not live_error
+    )
+    if campaign_label and not campaign_caption_confirmed:
+        reasons.append("campaign_caption_evidence_mismatch")
     live_author = fresh_post.get("authorEvidence") if isinstance(fresh_post, dict) else None
     # Public Instagram metadata may encode its author as
     # "sushiro.hk 建立於" in og:description. Accept ONLY that exact author
@@ -588,7 +601,7 @@ def _evaluate_item(
         and live_author.get("account") == "sushiro.hk"
         and verified_author_field
         and fresh_post is not None
-        and fresh_post.get("contentFingerprint") == post.get("contentFingerprint")
+        and (campaign_caption_confirmed or fresh_post.get("contentFingerprint") == post.get("contentFingerprint"))
         and not live_error
     )
     if official_hk_context:
@@ -696,9 +709,7 @@ def _evaluate_item(
             reasons.append("caption_date_conflict")
     if end_date and start_date and end_date < start_date:
         reasons.append("promotion_end_before_start")
-    if price_source == "official-hk-context" and end_date is None:
-        # A stock-dependent item with no end date has no automatic removal
-        # path yet, so the pilot must not publish it indefinitely.
+    if price_source == "official-hk-context" and end_date is None and not campaign_caption_confirmed:
         reasons.append("pilot_context_hkd_requires_fixed_end_date")
     if end_date and end_date < as_of.date():
         reasons.append("promotion_expired")
@@ -732,21 +743,27 @@ def _evaluate_item(
         if supply_condition != live_item.get("supplyCondition"):
             reasons.append("live_supply_condition_mismatch")
 
-    if post.get("imageUrls") and policy.get("requireCompleteCarouselOcr"):
+    # This narrow exception uses complete literal caption rows and footer,
+    # never image contents or OCR for the named campaign.
+    if post.get("imageUrls") and policy.get("requireCompleteCarouselOcr") and not campaign_caption_confirmed:
         if not ocr_post or ocr_post.get("coverageComplete") is not True:
             reasons.append("carousel_media_not_fully_ocr_verified")
     reasons.extend(_catalog_conflict(
-        item,
+        {**item, "price": price},
         catalog_by_name=catalog_by_name,
         catalog_by_id=catalog_by_id,
         threshold=float(policy["fuzzyNameMatchThreshold"]),
     ))
-    stable_item_id = stable_promotion_item_id(post_id, name)
+    campaign_key = (
+        f"campaign-{json_digest([campaign_label, start_value])[:16]}" if campaign_caption_confirmed else post_id
+    )
+    stable_item_id = stable_promotion_item_id(campaign_key, name)
     decision = {
         "postId": post_id,
         "sourcePostUrl": post.get("url"),
         "contentFingerprint": post.get("contentFingerprint"),
         "itemName": name,
+        "campaignLabel": campaign_label,
         "itemType": item_type,
         "foodCategory": "drink" if item_type == "drink" else "food",
         "candidateItemId": item.get("id"),
@@ -773,6 +790,8 @@ def _evaluate_item(
         "post": post,
         "item": item,
         "postId": post_id,
+        "campaignKey": campaign_key,
+        "campaignLabel": campaign_label if campaign_caption_confirmed else None,
         "itemId": stable_item_id,
         "name": name,
         "itemType": item_type,
@@ -788,6 +807,9 @@ def _evaluate_item(
         "priceEvidence": {
             "source": price_source,
             "text": price_quote,
+            "nameAndPriceEvidence": (live_item_for_context if campaign_caption_confirmed else item).get("priceEvidenceText"),
+            "captionSha256": json_digest(detector.caption_body(str(fresh_post.get("caption", "")))) if fresh_post else None,
+            "authorEvidence": live_author,
             "sourceUrl": verified_source_url or post.get("url"),
             **({"currencyInference": "trusted-HK-official-account-context; not-explicit-HKD"} if official_hk_context else {}),
             **({"provider": ocr_evidence.get("provider")} if price_source == "ocr" else {}),
@@ -808,15 +830,19 @@ def build_promotions(eligible: list[dict[str, object]], policy_version: str) -> 
     grouped: dict[tuple[str, str, str | None, str | None, str], list[dict[str, object]]] = {}
     for record in eligible:
         key = (
-            str(record["postId"]), str(record["startDate"]), record.get("endDate"),
+            str(record["campaignKey"]), str(record["startDate"]), record.get("endDate"),
             record.get("supplyCondition"), str(record["branchScope"]),
         )
         grouped.setdefault(key, []).append(record)
     promotions: list[dict[str, object]] = []
-    for (post_id, start_date, end_date, supply, _branch_scope), records in sorted(grouped.items()):
+    for (post_id, start_date, end_date, supply, _branch_scope), records in sorted(grouped.items(), key=lambda entry: str(entry[0])):
         source_url = str(records[0]["sourceUrl"])
         promotion_id = f"instagram-{post_id.lower()}-{start_date}"
-        category = f"期間限定・Instagram・{post_id}・{start_date}"
+        label = records[0].get("campaignLabel")
+        category = f"期間限定・{label or ('Instagram・' + post_id)}・{start_date}"
+        if not label and len({key[1:3] for key in grouped if key[0] == post_id}) > 1:
+            category += f"・{end_date or '售完即止'}"
+            promotion_id += f"-{end_date or 'open'}"
         items = []
         for record in sorted(records, key=lambda entry: (normalize_name(str(entry["name"])), str(entry["itemId"]))):
             items.append({
@@ -825,22 +851,32 @@ def build_promotions(eligible: list[dict[str, object]], policy_version: str) -> 
                 "price": record["price"],
                 "verificationStatus": "verified",
                 "verificationEvidence": record["priceEvidence"],
+                **({"saleEvidence": {"startDateText": record["dateEvidenceText"],
+                                     "branchText": record["branchEvidenceText"],
+                                     "stockText": record["availabilityEvidenceText"]}} if label else {}),
             })
         published_dates = [record.get("publishedAt") for record in records if isinstance(record.get("publishedAt"), str)]
         promotion: dict[str, object] = {
             "id": promotion_id,
             "category": category,
             "verificationStatus": "verified",
-            "sourceUrls": [source_url],
+            "sourceUrls": sorted({r["sourceUrl"] for r in records} | {
+                url for r in records for url in r.get("equivalentSources", [])
+            }),
             "announcementDate": min(published_dates) if published_dates else None,
             "startDate": start_date,
             "endDate": end_date,
             "availability": "售完即止；分店供應以官方公告為準。" if supply == "until-sold-out" else "期間限定；分店供應以官方公告為準。",
             "items": items,
+            **({"supplyCondition": supply, "branchScope": "all-hk",
+                "lifecycle": {"revalidationIntervalDays": 1}} if label else {}),
             "verificationAudit": {
                 "method": "evidence-gated-instagram-policy",
                 "policyVersion": policy_version,
-                "sourcePostId": post_id,
+                "sourcePostId": records[0]["postId"],
+                "sourcePostIds": sorted({r["postId"] for r in records} | {
+                    detector.canonical_post_id(url) for r in records for url in r.get("equivalentSources", [])
+                }),
                 "sourceFingerprint": records[0]["fingerprint"],
                 "observedAt": records[0].get("observedAt"),
                 "dateEvidenceText": records[0].get("dateEvidenceText"),
@@ -898,6 +934,10 @@ def evaluate_candidates(
 
         ocr_post = ocr_by_post.get(post_id)
         items, ocr_reasons = attach_ocr_items(post, ocr_post, policy)
+        footer = detector.campaign_footer(str(post.get("caption", "")), detector.parse_published_date(post.get("publishedAt")))
+        items = [detector.apply_campaign_evidence(
+            {k: v for k, v in item.items() if k != "campaignLabel"}, footer
+        ) for item in items]
         ocr_reasons.extend(verify_ocr_image_bytes(post, ocr_post, image_fetcher=image_fetcher))
         ocr_reasons = sorted(set(ocr_reasons))
         viable_source_item = any(
@@ -925,7 +965,11 @@ def evaluate_candidates(
                 author = fresh_post.get("authorEvidence") if isinstance(fresh_post, dict) else None
                 if not isinstance(author, dict) or author.get("account") != policy["sourceAccount"]:
                     global_reasons.append("public_post_author_not_verified")
-                if fresh_post and fresh_post.get("contentFingerprint") != post.get("contentFingerprint"):
+                caption_only_campaign = bool(
+                    footer and fresh_post and not ocr_post
+                    and detector.caption_body(str(post.get("caption", ""))) == detector.caption_body(str(fresh_post["caption"]))
+                )
+                if fresh_post and not caption_only_campaign and fresh_post.get("contentFingerprint") != post.get("contentFingerprint"):
                     global_reasons.append("source_fingerprint_changed_since_scan")
                 if fresh_post and post.get("publishedAt") != fresh_post.get("publishedAt"):
                     global_reasons.append("publication_date_changed_since_scan")
@@ -959,23 +1003,46 @@ def evaluate_candidates(
             if eligible_record:
                 eligible_records.append(eligible_record)
 
+    # If a source for the same named campaign changed or became unverifiable,
+    # a second source cannot silently establish an unopposed price.
     eligible_records.sort(key=lambda item: (str(item["postId"]), str(item["startDate"]), normalize_name(str(item["name"]))))
-    seen_names: set[str] = set()
-    accepted: list[dict[str, object]] = []
+    def quarantine(record: dict, reason: str) -> None:
+        for row in decisions:
+            if row.get("postId") == record["postId"] and row.get("candidateItemId") == record["item"].get("id"):
+                row.update(decision="quarantined", reasons=[reason])
+
+    grouped_names: dict[str, list[dict]] = {}
     for record in eligible_records:
-        key = normalize_name(str(record["name"]))
-        if key in seen_names:
-            for decision in decisions:
-                if decision.get("candidateItemId") == record["item"].get("id") and decision.get("decision") == "eligible":
-                    decision["decision"] = "quarantined"
-                    decision["reasons"] = ["duplicate_candidate_name"]
-                    break
+        grouped_names.setdefault(normalize_name(record["name"]), []).append(record)
+    accepted = []
+    unverifiable = {
+        (row["campaignLabel"], normalize_name(row["itemName"]))
+        for row in decisions if row.get("campaignLabel") and row.get("decision") == "quarantined"
+        and set(row["reasons"]) & {"source_fingerprint_changed_since_scan", "campaign_caption_evidence_mismatch",
+                                  "live_source_not_verified", "public_post_author_not_verified"}
+    }
+    for records in grouped_names.values():
+        if any((r.get("campaignLabel"), normalize_name(r["name"])) in unverifiable for r in records):
+            for r in records:
+                quarantine(r, "campaign_product_has_unverified_parallel_evidence")
             continue
-        seen_names.add(key)
-        accepted.append(record)
+        terms = {(r["price"], r["startDate"], r["endDate"], r["supplyCondition"], r["itemType"]) for r in records}
+        if len(terms) > 1:
+            for r in records:
+                quarantine(r, "conflicting_product_evidence")
+            continue
+        first = records[0]
+        first["equivalentSources"] = sorted({r["sourceUrl"] for r in records[1:]})
+        accepted.append(first)
+        for duplicate in records[1:]:
+            quarantine(duplicate, "duplicate_candidate_name")
 
     proposed_promotions = build_promotions(accepted, str(policy["policyVersion"]))
-    limits_exceeded = len(accepted) > int(policy["maximumItemsPerRun"]) or len(proposed_promotions) > int(policy["maximumPromotionsPerRun"])
+    limits_exceeded = (
+        len(accepted) > int(policy["maximumItemsPerRun"])
+        or len(proposed_promotions) > int(policy["maximumPromotionsPerRun"])
+        or any(len(p["items"]) > int(policy["maximumItemsPerCampaign"]) for p in proposed_promotions)
+    )
     if limits_exceeded:
         for decision in decisions:
             if decision.get("decision") == "eligible":
@@ -990,32 +1057,22 @@ def evaluate_candidates(
     conflict_ids = {str(item.get("id")) for promotion in existing_promotions.get("promotions", []) if isinstance(promotion, dict) for item in promotion.get("items", []) if isinstance(item, dict)}
     protected_promotion_ids = set(policy["protectedPromotionIds"])
     retained_promotions: list[dict[str, object]] = []
-    rejected_source_posts: set[str] = set()
+    rejected_ids: set[str] = set()
     for proposed in proposed_promotions:
-        source_post_id = str(proposed["verificationAudit"]["sourcePostId"])
-        protected_collision = proposed["id"] in protected_promotion_ids
-        if proposed["id"] in existing_ids or proposed["category"] in existing_categories or protected_collision:
-            for decision in decisions:
-                if decision.get("postId") == source_post_id and decision.get("decision") == "eligible":
-                    decision["decision"] = "quarantined"
-                    decision["reasons"] = ["protected_promotion_id_collision" if protected_collision else "promotion_id_or_category_conflict"]
-            rejected_source_posts.add(source_post_id)
-            continue
-        collision_found = False
-        for candidate_item in proposed.get("items", []):
-            if candidate_item["id"] in conflict_ids:
-                collision_found = True
-        if collision_found:
-            rejected_source_posts.add(source_post_id)
-            for decision in decisions:
-                if decision.get("postId") == source_post_id and decision.get("decision") == "eligible":
-                    decision["decision"] = "quarantined"
-                    decision["reasons"] = ["promotion_item_id_conflict"]
+        protected = proposed["id"] in protected_promotion_ids
+        collision = proposed["id"] in existing_ids or proposed["category"] in existing_categories
+        item_ids = {item["id"] for item in proposed["items"]}
+        if protected or collision or item_ids & conflict_ids or item_ids & catalog_by_id.keys():
+            reason = ("protected_promotion_id_collision" if protected else
+                      "promotion_id_or_category_conflict" if collision else "promotion_item_id_conflict")
+            for record in accepted:
+                if record["itemId"] in item_ids:
+                    quarantine(record, reason)
+            rejected_ids.update(item_ids)
         else:
             retained_promotions.append(proposed)
     proposed_promotions = retained_promotions
-    if rejected_source_posts:
-        accepted = [record for record in accepted if record["postId"] not in rejected_source_posts]
+    accepted = [record for record in accepted if record["itemId"] not in rejected_ids]
 
     next_promotions = copy.deepcopy(existing_promotions)
     next_promotions["promotions"] = list(next_promotions.get("promotions", [])) + proposed_promotions

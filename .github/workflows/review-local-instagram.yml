@@ -1,7 +1,7 @@
 name: Preview locally discovered Instagram candidates
 
 on:
-  pull_request:
+  pull_request_target:
     branches:
       - experiment/instagram-auto-publish-plan-b
     paths:
@@ -10,68 +10,40 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: local-instagram-preview-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
-
 jobs:
   review-preview:
-    if: startsWith(github.head_ref, 'automation/instagram-local-')
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.head_ref, 'automation/instagram-local-')
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
     steps:
-      - name: Check out candidate-only PR
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
           fetch-depth: 0
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.x"
-
-      - name: Validate candidate input and safe policy
+      - name: Read candidate JSON without checking out candidate code
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          CANDIDATE_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          test "$(git diff --name-only "origin/$GITHUB_BASE_REF"...HEAD)" = "data/instagram_candidates.json"
-          python scripts/detect_instagram_menu.py --check
-          python scripts/instagram_autopublish.py --check
-          python - <<'PY'
-          import json
-          import sys
-          from pathlib import Path
-          sys.path.insert(0, "scripts")
-          from local_instagram_bridge import validate_review_submission
-          doc = json.loads(Path("data/instagram_candidates.json").read_text(encoding="utf-8"))
-          validate_review_submission(doc)
-          print(f"Local review input valid; coverage complete: {doc['discoveryComplete']}")
-          PY
-
-      - name: Generate independent dry-run promotion preview
+          git fetch --no-tags origin "refs/pull/$PR/head"
+          test "$(git rev-parse FETCH_HEAD)" = "$CANDIDATE_HEAD"
+          test "$(git diff --name-only HEAD..."$CANDIDATE_HEAD")" = "data/instagram_candidates.json"
+          mkdir -p .cache/input
+          test "$(git cat-file -s "$CANDIDATE_HEAD:data/instagram_candidates.json")" -le 2097152
+          git show "$CANDIDATE_HEAD:data/instagram_candidates.json" > .cache/input/candidates.json
+          python -c "import json,sys; sys.path.insert(0,'scripts'); from local_instagram_bridge import validate_review_submission; validate_review_submission(json.load(open('.cache/input/candidates.json', encoding='utf-8')))"
+      - name: Verify live post evidence and render a staging preview
+        env:
+          CANDIDATE_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          mkdir -p .cache
-          python scripts/instagram_autopublish.py --candidates data/instagram_candidates.json --preview .cache/local_candidate_preview.json --diff .cache/local_candidate_diff.json --dry-run
-
-      - name: Verify preview is non-publishing
-        run: |
-          python - <<'PY'
-          import json
-          from pathlib import Path
-          preview = json.loads(Path(".cache/local_candidate_preview.json").read_text(encoding="utf-8"))
-          assert preview.get("dryRunOnly") is True
-          assert preview.get("productionAutoPublishEnabled") is False
-          summary = preview.get("summary", {})
-          print(f"Review-only: {summary.get('candidateItems', 0)} items; {summary.get('eligibleItems', 0)} eligible preview; {summary.get('quarantinedItems', 0)} quarantined")
-          PY
-          git diff --exit-code -- menu.json data/promotions.json index.html
-
-      - name: Upload preview and diff for human review
-        if: always()
-        uses: actions/upload-artifact@v4
+          python scripts/instagram_release.py live-preview --input .cache/input/candidates.json --output .cache/review --base-head "$(git rev-parse HEAD)" --candidate-head "$CANDIDATE_HEAD"
+      - uses: actions/upload-artifact@v4
         with:
-          name: local-instagram-review-${{ github.run_id }}
-          path: |
-            .cache/local_candidate_preview.json
-            .cache/local_candidate_diff.json
-          if-no-files-found: ignore
+          name: windows-instagram-staging-preview
+          path: .cache/review
+          if-no-files-found: error

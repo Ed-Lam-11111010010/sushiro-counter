@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "policyVersion": "sushiro-instagram-autopublish-v1",
+  "policyVersion": "sushiro-instagram-autopublish-v2",
   "productionEnabled": false,
   "killSwitch": true,
   "approvedPolicyVersion": null,
@@ -12,7 +12,8 @@
   "minimumOcrConfidence": 0.99,
   "trustedOcrProviders": [],
   "maximumEvidenceAgeHours": 24,
-  "maximumItemsPerRun": 5,
+  "maximumItemsPerRun": 24,
+  "maximumItemsPerCampaign": 12,
   "maximumPromotionsPerRun": 5,
   "fuzzyNameMatchThreshold": 0.92,
   "requireCompleteCarouselOcr": true,

@@ -4,28 +4,40 @@ on:
   push:
     branches: [master]
   workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Optional exact master revision required for this deployment
+        type: string
+        required: false
 
 permissions:
   contents: read
   pages: write
   id-token: write
 
-concurrency:
-  group: pages
-  cancel-in-progress: true
-
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/master' && (!inputs.expected_sha || inputs.expected_sha == github.sha)
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
+      - name: Require requested revision
+        env:
+          EXPECTED: ${{ inputs.expected_sha }}
+        run: |
+          [[ -z "$EXPECTED" || "$EXPECTED" == "$GITHUB_SHA" ]]
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
           path: '.'
+      - name: Reject a stale deployment after artifact preparation
+        run: test "$(git ls-remote origin refs/heads/master | cut -f1)" = "$GITHUB_SHA"
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4

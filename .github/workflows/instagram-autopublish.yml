@@ -1,231 +1,180 @@
-name: Review Instagram promotion candidates
+name: Release verified Instagram promotions
 
 on:
-  workflow_run:
-    workflows: ["Detect Sushiro Instagram menu candidates"]
-    types: [completed]
-    branches: [master]
   workflow_dispatch:
     inputs:
-      scan_run_id:
-        description: Optional successful detector run ID to read its candidate artifact
+      candidate_pr:
+        description: Windows candidate draft number
+        type: number
         required: false
-        type: string
-        default: ""
-      allow_auto_publish:
-        description: Request the separately gated production job
-        required: false
+      rollback:
+        description: Restore the last Instagram release through the same CI gate
         type: boolean
         default: false
+  schedule:
+    - cron: "45 1 * * *" # 09:45 HKT, after the Windows scan
 
 permissions:
-  actions: read
   contents: read
 
 concurrency:
-  group: instagram-autopublish
+  group: instagram-release
   cancel-in-progress: false
 
 jobs:
-  preview:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+  revalidate:
+    if: github.ref == 'refs/heads/master' && github.event_name == 'schedule'
     runs-on: ubuntu-latest
-    permissions:
-      actions: read
-      contents: read
-    outputs:
-      source_run_id: ${{ steps.source.outputs.run_id }}
     steps:
-      - name: Check out the reviewed default branch
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
-          ref: master
-
-      - name: Select scan artifact
-        id: source
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id }}
-          INPUT_RUN_ID: ${{ inputs.scan_run_id }}
-        run: |
-          if [ "$EVENT_NAME" = "workflow_run" ]; then
-            echo "run_id=$WORKFLOW_RUN_ID" >> "$GITHUB_OUTPUT"
-          else
-            echo "run_id=$INPUT_RUN_ID" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Download candidate input from detector run
-        if: steps.source.outputs.run_id != ''
-        uses: actions/download-artifact@v4
-        with:
-          name: instagram-candidates-${{ steps.source.outputs.run_id }}
-          path: .cache/candidate-input
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          repository: ${{ github.repository }}
-          run-id: ${{ steps.source.outputs.run_id }}
-
-      - name: Select candidate document
-        id: candidate
-        shell: bash
-        run: |
-          if [ -f .cache/candidate-input/instagram_candidates.json ]; then
-            path=.cache/candidate-input/instagram_candidates.json
-          else
-            path=data/instagram_candidates.json
-          fi
-          echo "path=$path" >> "$GITHUB_OUTPUT"
-          echo "Using candidate input: $path"
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+          persist-credentials: false
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.x"
-
-      - name: Generate review-only preview
-        run: >-
-          python scripts/instagram_autopublish.py
-          --candidates "${{ steps.candidate.outputs.path }}"
-          --preview .cache/autopublish_preview.json
-          --diff .cache/autopublish_diff.json
-          --dry-run
-
-      - name: Validate app and evidence outputs
-        run: |
-          python -m py_compile scripts/update_menu.py scripts/detect_instagram_menu.py scripts/instagram_autopublish.py
-          python -m unittest discover -s scripts -p 'test_update_menu.py'
-          python -m unittest discover -s scripts -p 'test_instagram_menu.py'
-          python -m unittest discover -s scripts -p 'test_instagram_autopublish.py'
-          python scripts/update_menu.py --check
-          python scripts/detect_instagram_menu.py --check
-          python scripts/instagram_autopublish.py --check --candidates "${{ steps.candidate.outputs.path }}" --preview .cache/autopublish_preview.json
-          node --test scripts/test-menu-load.cjs
-          node --check service-worker.js
-          node -e "const fs=require('fs'); const html=fs.readFileSync('index.html','utf8'); const start=html.indexOf('<script>')+8; const end=html.lastIndexOf('</script>'); new Function(html.slice(start,end)); console.log('index JavaScript OK')"
-          git diff --check
-
-      - name: Upload dry-run preview and diff
-        uses: actions/upload-artifact@v4
+      - run: python scripts/instagram_release.py revalidate --output .cache/revalidation
+      - uses: actions/upload-artifact@v4
         with:
-          name: instagram-autopublish-preview-${{ github.run_id }}
-          path: |
-            .cache/autopublish_preview.json
-            .cache/autopublish_diff.json
+          name: instagram-revalidation
+          path: .cache/revalidation/revalidation.json
           if-no-files-found: error
 
-      - name: Summarize review-only result
-        run: |
-          python - <<'PY'
-          import json
-          from pathlib import Path
-          preview = json.loads(Path('.cache/autopublish_preview.json').read_text(encoding='utf-8'))
-          summary = preview['summary']
-          print(
-              f"Dry-run only: {summary['candidateItems']} candidates, "
-              f"{summary['eligibleItems']} eligible, {summary['quarantinedItems']} quarantined."
-          )
-          print('Production auto-publishing remains disabled by the checked-in policy.')
-          PY
-
-  publish-qualified:
-    needs: preview
+  release:
     if: >-
+      github.ref == 'refs/heads/master' &&
       vars.SUSHIRO_INSTAGRAM_AUTOPUBLISH_ENABLED == 'true' &&
-      vars.SUSHIRO_INSTAGRAM_AUTOPUBLISH_KILL_SWITCH == 'false' &&
-      vars.SUSHIRO_INSTAGRAM_AUTOPUBLISH_APPROVED_POLICY_VERSION != '' &&
-      (github.event_name == 'workflow_run' || inputs.allow_auto_publish == true)
+      vars.SUSHIRO_INSTAGRAM_AUTOPUBLISH_KILL_SWITCH == 'false'
     runs-on: ubuntu-latest
-    environment:
-      name: instagram-autopublish
+    timeout-minutes: 35
+    environment: instagram-autopublish
     permissions:
-      actions: read
       contents: write
       pull-requests: write
+      actions: write
+    env:
+      SUSHIRO_INSTAGRAM_AUTOPUBLISH_ENABLED: ${{ vars.SUSHIRO_INSTAGRAM_AUTOPUBLISH_ENABLED }}
+      SUSHIRO_INSTAGRAM_AUTOPUBLISH_KILL_SWITCH: ${{ vars.SUSHIRO_INSTAGRAM_AUTOPUBLISH_KILL_SWITCH }}
+      SUSHIRO_INSTAGRAM_AUTOPUBLISH_APPROVED_POLICY_VERSION: ${{ vars.SUSHIRO_INSTAGRAM_AUTOPUBLISH_APPROVED_POLICY_VERSION }}
     steps:
-      - name: Check out the reviewed default branch
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
-          ref: master
+          ref: ${{ github.sha }}
+          persist-credentials: false
           fetch-depth: 0
-
-      - name: Download candidate input from detector run
-        if: needs.preview.outputs.source_run_id != ''
-        uses: actions/download-artifact@v4
-        with:
-          name: instagram-candidates-${{ needs.preview.outputs.source_run_id }}
-          path: .cache/candidate-input
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          repository: ${{ github.repository }}
-          run-id: ${{ needs.preview.outputs.source_run_id }}
-
-      - name: Select candidate document
-        id: candidate
-        shell: bash
-        run: |
-          if [ -f .cache/candidate-input/instagram_candidates.json ]; then
-            path=.cache/candidate-input/instagram_candidates.json
-          else
-            path=data/instagram_candidates.json
-          fi
-          echo "path=$path" >> "$GITHUB_OUTPUT"
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.x"
-
-      - name: Generate gated promotion changes
+      - name: Build from trusted code and public evidence
+        id: plan
         env:
-          SUSHIRO_INSTAGRAM_AUTOPUBLISH_ENABLED: ${{ vars.SUSHIRO_INSTAGRAM_AUTOPUBLISH_ENABLED }}
-          SUSHIRO_INSTAGRAM_AUTOPUBLISH_KILL_SWITCH: ${{ vars.SUSHIRO_INSTAGRAM_AUTOPUBLISH_KILL_SWITCH }}
-          SUSHIRO_INSTAGRAM_AUTOPUBLISH_APPROVED_POLICY_VERSION: ${{ vars.SUSHIRO_INSTAGRAM_AUTOPUBLISH_APPROVED_POLICY_VERSION }}
-        run: >-
-          python scripts/instagram_autopublish.py
-          --candidates "${{ steps.candidate.outputs.path }}"
-          --preview .cache/autopublish_preview.json
-          --diff .cache/autopublish_diff.json
-          --auto-publish
-
-      - name: Validate generated promotion changes
-        id: validate
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_PR: ${{ inputs.candidate_pr }}
+          ROLLBACK: ${{ inputs.rollback }}
         run: |
-          python -m py_compile scripts/update_menu.py scripts/detect_instagram_menu.py scripts/instagram_autopublish.py
-          python scripts/update_menu.py --check
-          python scripts/detect_instagram_menu.py --check
-          python -m unittest discover -s scripts -p 'test_update_menu.py'
-          python -m unittest discover -s scripts -p 'test_instagram_menu.py'
-          python -m unittest discover -s scripts -p 'test_instagram_autopublish.py'
-          node --test scripts/test-menu-load.cjs
-          node --check service-worker.js
-          node -e "const fs=require('fs'); const html=fs.readFileSync('index.html','utf8'); const start=html.indexOf('<script>')+8; const end=html.lastIndexOf('</script>'); new Function(html.slice(start,end)); console.log('index JavaScript OK')"
-          python -c "import json; from pathlib import Path; import sys; sys.path.insert(0, 'scripts'); import update_menu; update_menu.validate_promotion_data(json.loads(Path('data/promotions.json').read_text(encoding='utf-8'))); print('Promotions JSON OK')"
-          git diff --check
-          python -c "import json; from pathlib import Path; d=json.loads(Path('.cache/autopublish_diff.json').read_text(encoding='utf-8')); print('promotions_written=' + str(d.get('promotionsWritten', False)).lower())"
-          if ! git diff --quiet -- data/promotions.json; then
-            echo "changed=true" >> "$GITHUB_OUTPUT"
+          mkdir -p .cache/input
+          if [[ "$ROLLBACK" == true ]]; then
+            python scripts/instagram_release.py rollback --output .cache/release --base-head "$GITHUB_SHA"
           else
-            echo "changed=false" >> "$GITHUB_OUTPUT"
+            pr="$REQUESTED_PR"
+            if [[ -z "$pr" || "$pr" == 0 ]]; then
+              pr=$(gh pr list --base experiment/instagram-auto-publish-plan-b --state open --limit 30 \
+                --json number,isDraft,headRefName --jq 'map(select(.isDraft and (.headRefName | startswith("automation/instagram-local-")))) | first | .number // empty')
+            fi
+            [[ -n "$pr" ]] || exit 0
+            [[ "$pr" =~ ^[0-9]+$ ]]
+            gh api "repos/$GITHUB_REPOSITORY/pulls/$pr" > .cache/input/pr.json
+            jq -e --arg repo "$GITHUB_REPOSITORY" --arg owner "$GITHUB_REPOSITORY_OWNER" '.state == "open" and .draft and .user.login == $owner and .head.repo.full_name == $repo and .base.ref == "experiment/instagram-auto-publish-plan-b" and (.head.ref | startswith("automation/instagram-local-"))' .cache/input/pr.json
+            candidate=$(jq -r .head.sha .cache/input/pr.json)
+            base=$(jq -r .base.sha .cache/input/pr.json)
+            git fetch --no-tags origin "refs/pull/$pr/head" "$base"
+            git cat-file -e "$candidate^{commit}"
+            test "$(git ls-remote origin "refs/pull/$pr/head" | cut -f1)" = "$candidate"
+            test "$(git diff --name-only "$base...$candidate")" = "data/instagram_candidates.json"
+            test "$(git cat-file -s "$candidate:data/instagram_candidates.json")" -le 2097152
+            git show "$candidate:data/instagram_candidates.json" > .cache/input/candidates.json
+            python -c "import json,sys; sys.path.insert(0,'scripts'); from local_instagram_bridge import validate_review_submission; validate_review_submission(json.load(open('.cache/input/candidates.json', encoding='utf-8')))"
+            python scripts/instagram_release.py release --input .cache/input/candidates.json --output .cache/release --candidate-head "$candidate" --base-head "$GITHUB_SHA"
+            jq -e '.diff.wouldChangePromotions' .cache/release/data/instagram_release_audit.json || exit 0
           fi
-
-      - name: Open a promotion-only pull request
-        if: steps.validate.outputs.changed == 'true'
-        id: create-pr
-        uses: peter-evans/create-pull-request@v7
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          commit-message: "chore: add verified Instagram menu promotions"
-          branch: automation/instagram-menu-promotions
-          delete-branch: true
-          add-paths: data/promotions.json
-          title: "chore: add verified Instagram menu promotions"
-          body: |
-            Generated by the evidence-gated Instagram policy engine after protected-environment approval.
-
-            Only verified, dated food or drink promotions are included. This PR does not change `menu.json` or calculator code. Repository branch protection and required reviews/checks remain responsible for merge authorization.
-          base: master
-
-      - name: Request protected auto-merge
-        if: steps.create-pr.outputs.pull-request-number != '' && vars.SUSHIRO_INSTAGRAM_AUTOPUBLISH_AUTO_MERGE == 'true'
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - name: Open generated-data PR with a CI-triggering credential
+        if: steps.plan.outputs.ready == 'true'
+        id: proposal
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_NUMBER: ${{ steps.create-pr.outputs.pull-request-number }}
-        run: gh pr merge --auto --squash "$PR_NUMBER"
+          GH_TOKEN: ${{ secrets.INSTAGRAM_RELEASE_PR_TOKEN }}
+        run: |
+          [[ -n "$GH_TOKEN" ]]
+          test "$(git ls-remote origin refs/heads/master | cut -f1)" = "$GITHUB_SHA"
+          gh auth setup-git
+          for path in data/promotions.json menu.json index.html data/instagram_release_audit.json; do
+            cp ".cache/release/$path" "$path"
+          done
+          git diff --check
+          git add -- data/promotions.json menu.json index.html data/instagram_release_audit.json
+          branch="automation/instagram-release-$GITHUB_RUN_ID"
+          git switch -c "$branch"
+          git -c user.name='Sushiro release' -c user.email='sushiro-release@users.noreply.github.com' commit -m 'chore: apply audited Instagram menu release'
+          git push origin "HEAD:refs/heads/$branch"
+          gh pr create --base master --head "$branch" --title 'chore: apply audited Instagram menu release' --body 'Generated by trusted master code. Includes verified evidence, regenerated menu, offline fallback, and rollback revision.'
+          echo "pr=$(gh pr view "$branch" --json number --jq .number)" >> "$GITHUB_OUTPUT"
+          echo "head=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Check exact generated head and merge
+        if: steps.proposal.outputs.pr != ''
+        id: merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ steps.proposal.outputs.pr }}
+          HEAD_SHA: ${{ steps.proposal.outputs.head }}
+        run: |
+          success=false
+          for attempt in $(seq 1 45); do
+            runs=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/validate.yml/runs" -f head_sha="$HEAD_SHA" -f event=pull_request)
+            run=$(python -c 'import json,sys; sys.path.insert(0,"scripts"); from instagram_release import verified_ci_run; print(verified_ci_run(json.load(sys.stdin), sys.argv[1], int(sys.argv[2])) or "")' "$HEAD_SHA" "$PR" <<< "$runs")
+            if [[ -n "$run" ]]; then
+              jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs")
+              if jq -e '(["validate","validate-local-scanner-windows"] - [.jobs[] | select(.conclusion == "success") | .name]) == []' <<< "$jobs"; then
+                success=true
+                break
+              fi
+            fi
+            sleep 15
+          done
+          [[ "$success" == true ]]
+          test "$(git ls-remote origin refs/heads/master | cut -f1)" = "$GITHUB_SHA"
+          test "$(gh pr view "$PR" --json headRefOid --jq .headRefOid)" = "$HEAD_SHA"
+          gh pr merge "$PR" --squash --match-head-commit "$HEAD_SHA"
+          merged=$(gh pr view "$PR" --json state,mergeCommit --jq 'select(.state == "MERGED") | .mergeCommit.oid')
+          [[ "$merged" =~ ^[0-9a-f]{40}$ ]]
+          jq -n --arg head "$HEAD_SHA" --arg merge "$merged" --arg ci "$run" --arg pr "$PR" '{verifiedHead:$head,merge:$merge,ciRun:$ci,pr:$pr}' > .cache/release/merge-receipt.json
+          echo "sha=$merged" >> "$GITHUB_OUTPUT"
+      - name: Deploy and verify the exact merged revision
+        if: steps.merge.outputs.sha != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MERGED: ${{ steps.merge.outputs.sha }}
+        run: |
+          after=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          gh workflow run deploy.yml --ref master -f expected_sha="$MERGED"
+          for attempt in $(seq 1 24); do
+            run=$(gh run list --workflow deploy.yml --event workflow_dispatch --branch master --commit "$MERGED" --created ">=$after" --json databaseId --jq 'first | .databaseId // empty')
+            if [[ -n "$run" ]]; then
+              status=0
+              gh run watch "$run" --exit-status --interval 10 || status=$?
+              gh run view "$run" --json url,headSha,conclusion,status > .cache/release/deploy-receipt.json
+              if [[ "$status" != 0 ]]; then
+                echo "::error::Pages deployment failed. Restore the last release through the gated rollback input."
+                exit "$status"
+              fi
+              jq -e --arg sha "$MERGED" '.headSha == $sha and .conclusion == "success"' .cache/release/deploy-receipt.json
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Deployment could not be confirmed. Review the receipt before a gated rollback."
+          exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: instagram-release-audit
+          path: .cache/release
+          if-no-files-found: ignore

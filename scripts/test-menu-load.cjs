@@ -5,7 +5,8 @@ const path = require('node:path');
 const { test } = require('node:test');
 const vm = require('node:vm');
 
-const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const appDirectory = process.env.SUSHIRO_STAGE_DIR || path.join(__dirname, '..');
+const html = fs.readFileSync(path.join(appDirectory, 'index.html'), 'utf8');
 const script = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>'));
 const serviceWorkerSource = fs.readFileSync(path.join(__dirname, '..', 'service-worker.js'), 'utf8');
 
@@ -225,7 +226,7 @@ function assertReportedBill(app) {
 }
 
 test('bundled offline fallback matches the deployed menu for every item', () => {
-  const file = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'menu.json'), 'utf8'));
+  const file = JSON.parse(fs.readFileSync(path.join(appDirectory, 'menu.json'), 'utf8'));
   const app = startApp(savedOrder({}));
   assert.equal(JSON.stringify(app.run('FALLBACK_OTHER_ITEMS')), JSON.stringify(file.categories));
 });
@@ -833,4 +834,28 @@ test('the calculator self-test still passes with restored price resolution', () 
   const result = app.run('window.__selftest()');
   assert.equal(result.pass, true);
   assert.equal(Array.from(result.details).every(detail => detail.startsWith('✅')), true);
+});
+
+test('staged winter dishes keep their verified totals through offline reload and withdrawal', {
+  skip: !process.env.SUSHIRO_STAGE_DIR,
+}, async () => {
+  const staged = JSON.parse(fs.readFileSync(path.join(appDirectory, 'menu.json'), 'utf8'));
+  const campaign = staged.categories['期間限定・冬日拖羅祭・2026-12-02'];
+  assert.equal(campaign.length, 10);
+  const goose = campaign.find(item => item.name === '炙燒焦糖鵝肝');
+  const shrimp = campaign.find(item => item.name === '柚子胡椒炸軟殼蝦天婦羅');
+  assert.equal(goose.price, 17);
+  assert.equal(shrimp.price, 25);
+  const app = startApp({ plates: {}, other: {}, modifications: [] });
+  await app.loadMenu(staged);
+  app.run(`changeOtherQty('${goose.id}', 1); changeOtherQty('${shrimp.id}', 2);`);
+  assert.equal(app.nodes.get('bill-subtotal').textContent, '$67.00');
+  const offline = app.refresh();
+  await offline.failMenu();
+  assert.equal(offline.nodes.get('bill-total').textContent, '$73.70');
+  const after = JSON.parse(JSON.stringify(staged));
+  delete after.categories['期間限定・冬日拖羅祭・2026-12-02'];
+  const restored = app.refresh();
+  await restored.loadMenu(after);
+  assert.equal(restored.nodes.get('bill-total').textContent, '$73.70');
 });
