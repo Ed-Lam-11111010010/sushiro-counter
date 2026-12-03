@@ -840,22 +840,43 @@ test('staged winter dishes keep their verified totals through offline reload and
   skip: !process.env.SUSHIRO_STAGE_DIR,
 }, async () => {
   const staged = JSON.parse(fs.readFileSync(path.join(appDirectory, 'menu.json'), 'utf8'));
-  const campaign = staged.categories['期間限定・冬日拖羅祭・2026-12-02'];
-  assert.equal(campaign.length, 10);
+  const category = '期間限定・冬日拖羅祭・2026-12-02';
+  const campaign = staged.categories[category] || [];
+  const promotions = JSON.parse(fs.readFileSync(path.join(appDirectory, 'data/promotions.json'), 'utf8'));
+  const audit = JSON.parse(fs.readFileSync(path.join(appDirectory, 'data/instagram_release_audit.json'), 'utf8'));
+  const promotion = promotions.promotions.find(item => item.category === category);
+  const asOf = audit.verifiedAt.slice(0, 10);
+  const campaignActive = promotion && promotion.verificationStatus === 'verified'
+    && promotion.startDate <= asOf && (!promotion.endDate || asOf <= promotion.endDate)
+    && (!promotion.withdrawal || promotion.withdrawal.effectiveDate > asOf);
+  const expected = campaignActive ? promotion.items
+    .filter(item => item.verificationStatus === 'verified'
+      && (!item.withdrawal || item.withdrawal.effectiveDate > asOf))
+    .map(({ id, name, price }) => ({ id, name, price })) : [];
+  assert.deepEqual(campaign, expected);
+  assert.equal(new Set(campaign.map(item => item.id)).size, campaign.length);
   const goose = campaign.find(item => item.name === '炙燒焦糖鵝肝');
   const shrimp = campaign.find(item => item.name === '柚子胡椒炸軟殼蝦天婦羅');
-  assert.equal(goose.price, 17);
-  assert.equal(shrimp.price, 25);
+  const selected = [goose, shrimp].filter(Boolean);
+  for (const item of campaign) {
+    if (selected.length === 2) break;
+    if (!selected.includes(item)) selected.push(item);
+  }
+  assert.ok(selected.length > 0, 'staging should expose at least one active winter item');
+  if (goose) assert.equal(goose.price, 17);
+  if (shrimp) assert.equal(shrimp.price, 25);
   const app = startApp({ plates: {}, other: {}, modifications: [] });
   await app.loadMenu(staged);
-  app.run(`changeOtherQty('${goose.id}', 1); changeOtherQty('${shrimp.id}', 2);`);
-  assert.equal(app.nodes.get('bill-subtotal').textContent, '$67.00');
+  selected.forEach((item, index) => app.run(`changeOtherQty('${item.id}', ${index === 1 ? 2 : 1});`));
+  const subtotal = selected.reduce((sum, item, index) => sum + item.price * (index === 1 ? 2 : 1), 0);
+  const expectedBill = value => `$${value.toFixed(2)}`;
+  assert.equal(app.nodes.get('bill-subtotal').textContent, expectedBill(subtotal));
   const offline = app.refresh();
   await offline.failMenu();
-  assert.equal(offline.nodes.get('bill-total').textContent, '$73.70');
+  assert.equal(offline.nodes.get('bill-total').textContent, expectedBill(subtotal * 1.1));
   const after = JSON.parse(JSON.stringify(staged));
-  delete after.categories['期間限定・冬日拖羅祭・2026-12-02'];
+  delete after.categories[category];
   const restored = app.refresh();
   await restored.loadMenu(after);
-  assert.equal(restored.nodes.get('bill-total').textContent, '$73.70');
+  assert.equal(restored.nodes.get('bill-total').textContent, expectedBill(subtotal * 1.1));
 });

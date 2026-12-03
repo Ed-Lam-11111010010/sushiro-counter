@@ -62,6 +62,27 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(result, self.calculate())
         self.assertFalse(self.calculate(promotions=result["nextPromotions"])["diff"]["wouldChangePromotions"])
 
+    def test_published_campaign_state_is_idempotent_and_keeps_item_ids(self):
+        fresh = self.calculate()
+        published_promotions = copy.deepcopy(fresh["nextPromotions"])
+        published_menu = release.render_menu(self.menu, published_promotions, NOW.date())
+        [published] = [row for row in published_promotions["promotions"]
+                       if row["category"] == "期間限定・冬日拖羅祭・2026-12-02"]
+        expected_ids = {item["name"]: item["id"] for item in published["items"]}
+        expected_prices = {item["name"]: item["price"] for item in published["items"]}
+
+        repeated = policy.evaluate_candidates(
+            self.document, published_promotions, published_menu, self.config, as_of=NOW,
+            instagram_fetcher=self.pages.__getitem__,
+        )
+        self.assertFalse(repeated["diff"]["wouldChangePromotions"])
+        rerendered = release.render_menu(published_menu, repeated["nextPromotions"], NOW.date())
+        self.assertEqual(rerendered["categories"][published["category"]],
+                         published_menu["categories"][published["category"]])
+        current = next(row for row in repeated["nextPromotions"]["promotions"] if row["id"] == published["id"])
+        self.assertEqual({item["name"]: item["id"] for item in current["items"]}, expected_ids)
+        self.assertEqual({item["name"]: item["price"] for item in current["items"]}, expected_prices)
+
     def test_wrong_price_changed_source_and_branches_cannot_pass(self):
         self.document["posts"][0]["items"][0]["priceText"] = "$340"
         result = self.calculate()
@@ -129,6 +150,24 @@ class ReleaseTests(unittest.TestCase):
         campaign["endDate"] = "2026-12-04"
         expired = release.render_menu(after, next_promotions, date(2026, 12, 5))
         self.assertNotIn(campaign["category"], expired["categories"])
+
+    def test_withdrawn_item_is_removed_from_menu_but_retained_in_campaign_history(self):
+        promotions = self.calculate()["nextPromotions"]
+        campaign = next(row for row in promotions["promotions"]
+                        if row["category"] == "期間限定・冬日拖羅祭・2026-12-02")
+        withdrawn_item = campaign["items"][0]
+        withdrawal = {"effectiveDate": "2026-12-04", "sourceUrl": campaign["sourceUrls"][0],
+                      "reason": "Reviewed official withdrawal (fixture)"}
+        withdrawn_item["withdrawal"] = withdrawal
+        update_menu.validate_promotion_data(promotions)
+
+        before = release.render_menu(self.menu, promotions, date(2026, 12, 3))
+        after = release.render_menu(before, promotions, date(2026, 12, 4))
+        self.assertEqual(len(before["categories"][campaign["category"]]), 10)
+        self.assertEqual(len(after["categories"][campaign["category"]]), 9)
+        retained = next(item for item in campaign["items"] if item["id"] == withdrawn_item["id"])
+        self.assertEqual(retained["withdrawal"], withdrawal)
+        self.assertEqual(len(campaign["items"]), 10)
 
     def test_exact_head_ci_must_match_head_pr_event_and_success(self):
         row = {"id": 12, "head_sha": "a" * 40, "event": "pull_request",
