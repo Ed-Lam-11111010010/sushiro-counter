@@ -53,6 +53,7 @@ jobs:
           python - <<'PY'
           import hashlib
           import json
+          import re
           import sys
           import time
           from datetime import date
@@ -62,6 +63,20 @@ jobs:
 
           sys.path.insert(0, 'scripts')
           import detect_instagram_menu as detector
+
+          def trusted_author_evidence(metadata):
+              for field in ('article:author', 'author'):
+                  value = detector.normalize(metadata.get(field, ''))[:200]
+                  if value.casefold().strip(' @/') == 'sushiro.hk':
+                      return {'account': 'sushiro.hk', 'sourceField': field, 'evidenceText': value}
+              for field in ('og:title', 'og:description'):
+                  value = detector.normalize(metadata.get(field, ''))[:500]
+                  if re.search(
+                      r'(?:^|[-–—]\s*|\()@?sushiro\.hk\s*(?:\)|\s+(?:建立於|created|on\s+instagram)\b)',
+                      value, re.IGNORECASE,
+                  ):
+                      return {'account': 'sushiro.hk', 'sourceField': field, 'evidenceText': value[:120]}
+              return None
 
           urls = (
               'https://www.instagram.com/p/DgaCXiKnx5J/',
@@ -88,7 +103,7 @@ jobs:
                       parsed = detector.parse_public_page(page, url)
                       metadata = parsed['metadata']
                       usable = detector.has_usable_post_metadata(url, parsed)
-                      author = detector.extract_author_evidence(metadata)
+                      author = trusted_author_evidence(metadata)
                       candidate = detector.make_candidate(url, metadata, parsed['imageUrls'], today=date.today())
                       row.update({
                           'httpStatus': status,
@@ -97,7 +112,7 @@ jobs:
                           'usablePublicMetadata': usable,
                           'authorAccount': author.get('account') if author else None,
                           'publishedAt': candidate.get('publishedAt'),
-                          'captionSha256': hashlib.sha256(detector.caption_body(candidate['caption']).encode('utf-8')).hexdigest()
+                          'captionSha256': hashlib.sha256(detector.normalize(candidate['caption']).encode('utf-8')).hexdigest()
                               if candidate.get('caption') else None,
                           'imageCount': len(candidate.get('imageUrls', [])),
                           'items': [{key: item.get(key) for key in ('name', 'price', 'priceText', 'currency', 'itemType')}
