@@ -130,6 +130,38 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn("unattended_existing_item_changed_or_removed",
                       policy.unattended_addition_reasons(price_change, promotions))
 
+    def test_unattended_withdrawal_and_rollback_require_supervised_approval(self):
+        item = {"id": "stable-item", "name": "Verified dish", "price": 17}
+        campaign = {
+            "id": "verified-campaign", "verificationStatus": "verified", "branchScope": "all-hk",
+            "startDate": "2026-12-02", "endDate": None, "items": [item], "sourceUrls": [],
+            "verificationAudit": {"sourceHistory": [], "sourcePostIds": []},
+        }
+        current = {"promotions": [campaign]}
+        for withdraw in (True, False):
+            changed = copy.deepcopy(current)
+            if withdraw:
+                changed["promotions"][0]["items"][0]["withdrawal"] = {
+                    "effectiveDate": "2026-12-04", "sourceUrl": "https://www.instagram.com/p/example/",
+                }
+            else:
+                changed["promotions"][0]["items"] = []
+            result = {"diff": {"wouldChangePromotions": True}, "nextPromotions": changed,
+                      "preview": {"decisions": []}}
+            reasons = policy.unattended_addition_reasons(result, current)
+            self.assertIn("unattended_withdrawal_requires_supervised_approval", reasons)
+
+        env = os.environ.copy()
+        env["SUSHIRO_INSTAGRAM_RELEASE_MODE"] = "unattended"
+        with tempfile.TemporaryDirectory() as folder:
+            completed = subprocess.run(
+                [sys.executable, str(release.ROOT / "scripts/instagram_release.py"), "rollback",
+                 "--output", str(Path(folder) / "rollback"), "--base-head", "a" * 40],
+                cwd=release.ROOT, env=env, capture_output=True, text=True,
+            )
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertIn("rollback_requires_supervised_approval", completed.stderr)
+
     def test_future_promotion_stays_out_of_rendered_menu_until_its_start_date(self):
         promotions = policy.read_json(policy.PROMOTIONS_PATH)
         menu = policy.read_json(policy.MENU_PATH)
@@ -818,6 +850,89 @@ class ReleaseTests(unittest.TestCase):
                      ".github/workflows/instagram-readonly-source-check.yml"):
             text = (release.ROOT / path).read_text(encoding="utf-8")
             self.assertNotIn("SUSHIRO_RELEASE_CONTROLS_TOKEN", text)
+
+    def test_release_workflow_checks_matching_mode_at_preflight_and_immediately_before_merge(self):
+        workflow = (release.ROOT / ".github/workflows/instagram-autopublish.yml").read_text(encoding="utf-8")
+        preflight = workflow.split("      - name: Fail closed unless master checks and release protections exist", 1)[1].split(
+            "      - name:", 1)[0]
+        final_merge = workflow.split("      - name: Require both successful exact-head CI jobs and current release protections", 1)[1].split(
+            "      - name: Dispatch Pages", 1)[0]
+        mode_expression = "RELEASE_MODE: ${{ inputs.release_mode || vars.SUSHIRO_INSTAGRAM_RELEASE_MODE || 'supervised' }}"
+        environment_selector = (
+            'if [[ "$RELEASE_MODE" == unattended ]]; then ENVIRONMENT=instagram-autopublish-unattended; '
+            'else ENVIRONMENT=instagram-autopublish; fi'
+        )
+        for step in (preflight, final_merge):
+            self.assertIn(mode_expression, step)
+            self.assertIn(environment_selector, step)
+            self.assertIn('--release-mode "$RELEASE_MODE"', step)
+            self.assertIn("--repo-vars-json .cache/release-controls/repo-vars.json", step)
+            self.assertIn("--policy data/instagram_autopublish_policy.json", step)
+            self.assertIn("actions/variables?per_page=100", step)
+        self.assertLess(final_merge.index("check-controls"), final_merge.index('gh pr merge "$PR"'))
+        self.assertIn("the supervised release mode", workflow)
+
+        branch = {
+            "required_status_checks": {"strict": True, "contexts": sorted(release.REQUIRED_RELEASE_CHECKS)},
+            "enforce_admins": {"enabled": True},
+        }
+        branch_policies = {"branch_policies": [{"name": "master"}]}
+        base_policy = policy.read_json(policy.POLICY_PATH)
+        variables = {
+            "SUSHIRO_INSTAGRAM_AUTOPUBLISH_ENABLED": "true",
+            "SUSHIRO_INSTAGRAM_AUTOPUBLISH_KILL_SWITCH": "false",
+            "SUSHIRO_INSTAGRAM_AUTOPUBLISH_APPROVED_POLICY_VERSION": base_policy["policyVersion"],
+        }
+        for mode in ("supervised", "unattended"):
+            config = copy.deepcopy(base_policy)
+            environment = {
+                "can_admins_bypass": False,
+                "protection_rules": ([{"type": "required_reviewers", "reviewers": [{"type": "Team", "id": 7}]}]
+                                     if mode == "supervised" else []),
+                "wait_timer": 0,
+                "deployment_branch_policy": {"protected_branches": False, "custom_branch_policies": True},
+            }
+            run_variables = copy.deepcopy(variables)
+            if mode == "unattended":
+                config["unattended"].update({
+                    "enabled": True,
+                    "approvedPolicyVersion": config["unattended"]["policyVersion"],
+                })
+                run_variables.update({
+                    "SUSHIRO_INSTAGRAM_UNATTENDED_ENABLED": "true",
+                    "SUSHIRO_INSTAGRAM_UNATTENDED_APPROVED_POLICY_VERSION": config["unattended"]["policyVersion"],
+                })
+            config.update({
+                "productionEnabled": True, "killSwitch": False,
+                "approvedPolicyVersion": config["policyVersion"],
+            })
+            with tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                inputs = {
+                    "branch.json": branch, "environment.json": environment,
+                    "branch-policies.json": branch_policies, "repo-vars.json": run_variables,
+                    "policy.json": config,
+                }
+                for name, value in inputs.items():
+                    (root / name).write_text(json.dumps(value), encoding="utf-8")
+                command = [
+                    sys.executable, str(release.ROOT / "scripts/instagram_release.py"), "check-controls",
+                    "--branch-protection", str(root / "branch.json"),
+                    "--environment-json", str(root / "environment.json"),
+                    "--branch-policies", str(root / "branch-policies.json"),
+                    "--repo-vars-json", str(root / "repo-vars.json"),
+                    "--policy", str(root / "policy.json"), "--release-mode", mode,
+                ]
+                # Exercise the same trusted control command used by both workflow gates.
+                for _phase in ("preflight", "final-pre-merge"):
+                    completed = subprocess.run(command, cwd=release.ROOT, capture_output=True, text=True)
+                    self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+                    self.assertTrue(json.loads(completed.stdout)["ready"])
+                run_variables["SUSHIRO_INSTAGRAM_AUTOPUBLISH_KILL_SWITCH"] = "true"
+                (root / "repo-vars.json").write_text(json.dumps(run_variables), encoding="utf-8")
+                stopped = subprocess.run(command, cwd=release.ROOT, capture_output=True, text=True)
+                self.assertEqual(stopped.returncode, 2, stopped.stdout + stopped.stderr)
+                self.assertIn("environment_kill_switch_active", json.loads(stopped.stdout)["findings"])
 
     def test_pages_readback_checks_revision_and_served_menu_and_promotion_bytes(self):
         import shutil

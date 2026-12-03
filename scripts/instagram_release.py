@@ -534,6 +534,7 @@ def main() -> None:
     parser.add_argument("--branch-protection", type=Path)
     parser.add_argument("--environment-json", type=Path)
     parser.add_argument("--branch-policies", type=Path)
+    parser.add_argument("--repo-vars-json", type=Path)
     parser.add_argument("--release-mode", choices=("supervised", "unattended"), default="supervised")
     parser.add_argument("--branch-only", action="store_true")
     parser.add_argument("--root", type=Path, default=ROOT)
@@ -577,9 +578,17 @@ def main() -> None:
         branch = read_control(args.branch_protection)
         environment = read_control(args.environment_json)
         policies = read_control(args.branch_policies)
-        findings = branch_protection_findings(branch) if args.branch_only else release_control_findings(
-            branch, environment, policies, mode=args.release_mode
-        )
+        if args.branch_only:
+            findings = branch_protection_findings(branch)
+        else:
+            findings = release_control_findings(branch, environment, policies, mode=args.release_mode)
+            repo_vars = read_control(args.repo_vars_json)
+            if not isinstance(repo_vars, dict):
+                findings.append("instagram_release_variables_unavailable")
+            else:
+                findings.extend(policy.production_gate_reasons(
+                    policy.read_json(args.policy), repo_vars, mode=args.release_mode
+                ))
         print(json.dumps({"ready": not findings, "findings": findings}))
         if findings:
             raise SystemExit(2)
@@ -606,6 +615,8 @@ def main() -> None:
         ):
             raise ValueError("Release requires live evidence and pinned candidate/base revisions")
         release_mode = os.environ.get("SUSHIRO_INSTAGRAM_RELEASE_MODE", "supervised")
+        if args.mode == "rollback" and release_mode != "supervised":
+            raise PermissionError("rollback_requires_supervised_approval")
         if reasons := policy.production_gate_reasons(config, mode=release_mode):
             raise PermissionError(", ".join(reasons))
     if args.mode == "rollback":

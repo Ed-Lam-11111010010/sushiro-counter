@@ -174,6 +174,49 @@ release environment. Keep both policy flags closed until then.
   matched master byte-for-byte. The served catalog contained 88 unique products and
   one winter campaign with ten unique items.
 
+### Final gate, rollback, and withdrawal policy
+
+The release preflight and the last pre-merge check resolve the same selected mode
+to the same protected environment. Both fetch the current repository Actions
+variables and run the same policy and environment checks. The final check happens
+immediately before `gh pr merge`; if the production kill switch, enable flag, or
+approved policy version changed during the run, the merge stops. A change racing
+after that final read cannot be made atomic with GitHub's PR merge operation. Keep
+the final variable read in the same step immediately before merge, and keep
+unattended publication disabled until administrators accept that boundary or
+provide an external atomic release gate. Master protection is also still required.
+
+Rollback and item withdrawals are supervised operations. The rollback command
+rejects unattended mode, while the unattended policy rejects item removals and
+withdrawal evidence. A withdrawal can proceed only through the supervised
+environment and its required reviewer approval.
+
+### New campaign policy proposal (not enabled)
+
+The initial unattended pilot remains limited to adding at most three products to
+one existing, independently verified all-Hong-Kong campaign. It cannot publish a
+new seasonal campaign. A future new-campaign policy should have its own disabled
+feature flag and separately approved policy version. Before any new campaign is
+eligible, trusted code must verify the official account and canonical post IDs,
+fresh source evidence, explicit campaign dates and Hong Kong availability, and
+traceable per-item names and prices. It must check every item against existing
+menu and promotion IDs, quarantine conflicting or ambiguous prices and OCR-only
+evidence, preserve future start dates and until-sold-out conditions, and enforce a
+separately approved campaign-size limit. The new-campaign policy needs its own
+staging fixtures and independent review; it is not part of this pilot.
+
+### Event-driven release proposal (not enabled)
+
+Candidate PR events should continue to run only the trusted, read-only verifier:
+check out code from the trusted base, read candidate JSON at an immutable head SHA,
+and use no production credential. A separate trusted `workflow_run` release may
+react to a successful verifier run only after checking its workflow identity,
+default-branch revision, PR number, candidate head SHA, base SHA, and report digest.
+That release must re-fetch public evidence, apply the same release-mode environment
+and policy gates, and never check out or execute candidate-branch code. The existing
+scheduled queue remains recovery for missed events and must use the same checks.
+This trigger is a proposal only; the publisher remains schedule/manual driven.
+
 ### Administrator setup checklist (not applied)
 
 1. Protect `master`, require it to be up to date, disable administrator bypass,

@@ -1344,8 +1344,13 @@ def unattended_addition_reasons(result: dict[str, object], current: dict[str, ob
             reasons.add("unattended_source_post_ids_removed")
         before_items = {str(item.get("id")): item for item in before.get("items", []) if isinstance(item, dict)}
         after_items = {str(item.get("id")): item for item in after.get("items", []) if isinstance(item, dict)}
-        if any(after_items.get(item_id) != item for item_id, item in before_items.items()):
-            reasons.add("unattended_existing_item_changed_or_removed")
+        for item_id, item in before_items.items():
+            after_item = after_items.get(item_id)
+            if after_item != item:
+                reasons.add("unattended_existing_item_changed_or_removed")
+                if after_item is None or (after_item.get("withdrawal") and
+                                          after_item.get("withdrawal") != item.get("withdrawal")):
+                    reasons.add("unattended_withdrawal_requires_supervised_approval")
         additions = [item for item_id, item in after_items.items() if item_id not in before_items]
         old_names = {normalize_name(str(item.get("name", ""))) for item in before_items.values()}
         if any(normalize_name(str(item.get("name", ""))) in old_names for item in additions):
@@ -1353,6 +1358,8 @@ def unattended_addition_reasons(result: dict[str, object], current: dict[str, ob
         if not additions or len(additions) > maximum_items:
             reasons.add("unattended_addition_batch_out_of_bounds")
         for item in additions:
+            if item.get("withdrawal") or item.get("status") == "withdrawn":
+                reasons.add("unattended_withdrawal_requires_supervised_approval")
             evidence = item.get("verificationEvidence") if isinstance(item.get("verificationEvidence"), dict) else {}
             author = evidence.get("authorEvidence") if isinstance(evidence.get("authorEvidence"), dict) else {}
             matches = [row for row in decisions if isinstance(row, dict)

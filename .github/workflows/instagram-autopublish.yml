@@ -248,6 +248,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_MODE: ${{ inputs.release_mode || vars.SUSHIRO_INSTAGRAM_RELEASE_MODE || 'supervised' }}
         run: |
+          set -euo pipefail
           if [[ -z "$CONTROL_TOKEN" ]]; then
             echo "::error::Configure the repository-scoped Administration-read token before enabling Instagram publication."
             exit 1
@@ -257,11 +258,16 @@ jobs:
           if ! GH_TOKEN="$CONTROL_TOKEN" gh api "repos/$GITHUB_REPOSITORY/branches/master/protection" > .cache/release-controls/branch.json; then printf 'null\n' > .cache/release-controls/branch.json; fi
           if ! gh api "repos/$GITHUB_REPOSITORY/environments/$ENVIRONMENT" > .cache/release-controls/environment.json; then printf 'null\n' > .cache/release-controls/environment.json; fi
           if ! gh api "repos/$GITHUB_REPOSITORY/environments/$ENVIRONMENT/deployment-branch-policies" > .cache/release-controls/branches.json; then printf 'null\n' > .cache/release-controls/branches.json; fi
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/variables?per_page=100" \
+            | jq '[.[] | .variables[] | {key: .name, value: .value}] | from_entries' \
+            > .cache/release-controls/repo-vars.json
           python scripts/instagram_release.py check-controls \
             --branch-protection .cache/release-controls/branch.json \
             --environment-json .cache/release-controls/environment.json \
             --branch-policies .cache/release-controls/branches.json \
-            --release-mode "$RELEASE_MODE"
+            --release-mode "$RELEASE_MODE" \
+            --repo-vars-json .cache/release-controls/repo-vars.json \
+            --policy data/instagram_autopublish_policy.json
       - name: Build from every immutable candidate PR using fresh public evidence
         id: plan
         env:
@@ -270,6 +276,10 @@ jobs:
           REQUESTED_PR: ${{ inputs.candidate_pr }}
           ROLLBACK: ${{ inputs.rollback }}
         run: |
+          if [[ "$ROLLBACK" == true && "$SUSHIRO_INSTAGRAM_RELEASE_MODE" != supervised ]]; then
+            echo "::error::Rollback requires the supervised release mode and its reviewer approval."
+            exit 1
+          fi
           mkdir -p .cache/input
           if [[ "$ROLLBACK" == true ]]; then
             python scripts/instagram_release.py rollback --output .cache/release --base-head "$GITHUB_SHA"
@@ -373,10 +383,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           CONTROL_TOKEN: ${{ secrets.SUSHIRO_RELEASE_CONTROLS_TOKEN }}
+          RELEASE_MODE: ${{ inputs.release_mode || vars.SUSHIRO_INSTAGRAM_RELEASE_MODE || 'supervised' }}
           PR: ${{ steps.proposal.outputs.pr }}
           BRANCH: ${{ steps.proposal.outputs.branch }}
           HEAD_SHA: ${{ steps.proposal.outputs.head }}
         run: |
+          set -euo pipefail
           success=false
           for attempt in $(seq 1 45); do
             runs=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/validate.yml/runs" -f head_sha="$HEAD_SHA" -f event=workflow_dispatch -f branch="$BRANCH")
@@ -392,13 +404,20 @@ jobs:
           test "$(git ls-remote origin refs/heads/master | cut -f1)" = "$GITHUB_SHA"
           test "$(gh pr view "$PR" --json headRefOid --jq .headRefOid)" = "$HEAD_SHA"
           [[ -n "$CONTROL_TOKEN" ]]
+          if [[ "$RELEASE_MODE" == unattended ]]; then ENVIRONMENT=instagram-autopublish-unattended; else ENVIRONMENT=instagram-autopublish; fi
           if ! GH_TOKEN="$CONTROL_TOKEN" gh api "repos/$GITHUB_REPOSITORY/branches/master/protection" > .cache/release-controls/branch.json; then printf 'null\n' > .cache/release-controls/branch.json; fi
-          if ! gh api "repos/$GITHUB_REPOSITORY/environments/instagram-autopublish" > .cache/release-controls/environment.json; then printf 'null\n' > .cache/release-controls/environment.json; fi
-          if ! gh api "repos/$GITHUB_REPOSITORY/environments/instagram-autopublish/deployment-branch-policies" > .cache/release-controls/branches.json; then printf 'null\n' > .cache/release-controls/branches.json; fi
+          if ! gh api "repos/$GITHUB_REPOSITORY/environments/$ENVIRONMENT" > .cache/release-controls/environment.json; then printf 'null\n' > .cache/release-controls/environment.json; fi
+          if ! gh api "repos/$GITHUB_REPOSITORY/environments/$ENVIRONMENT/deployment-branch-policies" > .cache/release-controls/branches.json; then printf 'null\n' > .cache/release-controls/branches.json; fi
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/variables?per_page=100" \
+            | jq '[.[] | .variables[] | {key: .name, value: .value}] | from_entries' \
+            > .cache/release-controls/repo-vars.json
           python scripts/instagram_release.py check-controls \
             --branch-protection .cache/release-controls/branch.json \
             --environment-json .cache/release-controls/environment.json \
-            --branch-policies .cache/release-controls/branches.json
+            --branch-policies .cache/release-controls/branches.json \
+            --release-mode "$RELEASE_MODE" \
+            --repo-vars-json .cache/release-controls/repo-vars.json \
+            --policy data/instagram_autopublish_policy.json
           gh pr merge "$PR" --squash --match-head-commit "$HEAD_SHA"
           merged=$(gh pr view "$PR" --json state,mergeCommit --jq 'select(.state == "MERGED") | .mergeCommit.oid')
           [[ "$merged" =~ ^[0-9a-f]{40}$ ]]
