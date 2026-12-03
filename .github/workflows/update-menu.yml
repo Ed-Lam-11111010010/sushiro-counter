@@ -21,11 +21,12 @@ permissions:
   pull-requests: write
 
 concurrency:
-  group: menu-update
-  cancel-in-progress: false
+  group: sushiro-menu-publish
+  queue: max
 
 jobs:
   update-menu:
+    if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -37,6 +38,19 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.x"
+
+      - name: Require current master protection and both CI checks
+        env:
+          GH_TOKEN: ${{ secrets.SUSHIRO_RELEASE_CONTROLS_TOKEN }}
+        run: |
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "::error::Configure the read-only Administration token before enabling automatic menu merges."
+            exit 1
+          fi
+          mkdir -p .cache/release-controls
+          if ! gh api "repos/$GITHUB_REPOSITORY/branches/master/protection" > .cache/release-controls/branch.json; then printf 'null\n' > .cache/release-controls/branch.json; fi
+          python scripts/instagram_release.py check-controls \
+            --branch-protection .cache/release-controls/branch.json --branch-only
 
       - name: Validate approved on- and off-site promotions
         run: python -c "import json, sys; from pathlib import Path; sys.path.insert(0, 'scripts'); import update_menu; update_menu.validate_promotion_data(json.loads(Path('data/promotions.json').read_text(encoding='utf-8'))); print('Approved promotion data valid')"
@@ -76,43 +90,58 @@ jobs:
             The scraper validates the menu schema before opening this PR.
           base: master
 
-      - name: Merge menu update automatically
+      - name: Verify generated menu files and pin their exact head
         if: steps.create-pr.outputs.pull-request-number != ''
-        uses: actions/github-script@v7
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          script: |
-            const pullNumber = Number('${{ steps.create-pr.outputs.pull-request-number }}');
-            if (!pullNumber) {
-              core.info('No menu changes to merge.');
-              return;
-            }
+        id: pin
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ steps.create-pr.outputs.pull-request-number }}
+        run: |
+          test "$(git ls-remote origin refs/heads/master | cut -f1)" = "$GITHUB_SHA"
+          gh pr view "$PR" --json headRefOid,headRefName > .cache/menu-update-pr.json
+          head=$(jq -r .headRefOid .cache/menu-update-pr.json)
+          branch=$(jq -r .headRefName .cache/menu-update-pr.json)
+          git fetch --no-tags origin "refs/heads/$branch:refs/remotes/origin/menu-update"
+          test "$(git rev-parse refs/remotes/origin/menu-update)" = "$head"
+          test "$(git diff --name-only "$GITHUB_SHA...$head" | sort)" = "index.html
+          menu.json"
+          echo "head=$head" >> "$GITHUB_OUTPUT"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
 
-            const { data } = await github.rest.pulls.merge({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              pull_number: pullNumber,
-              merge_method: 'squash',
-            });
+      - name: Dispatch required Ubuntu and Windows checks for the exact menu head
+        if: steps.pin.outputs.head != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ steps.pin.outputs.branch }}
+          HEAD_SHA: ${{ steps.pin.outputs.head }}
+        run: gh workflow run validate.yml --ref "$BRANCH" -f expected_sha="$HEAD_SHA"
 
-            if (!data.merged) {
-              core.setFailed(`Menu update PR #${pullNumber} was not merged: ${data.message}`);
-              return;
-            }
-
-            core.info(`Merged menu update PR #${pullNumber} at ${data.sha}.`);
-
-      - name: Trigger Pages deployment
-        if: steps.create-pr.outputs.pull-request-number != ''
-        uses: actions/github-script@v7
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          script: |
-            await github.rest.actions.createWorkflowDispatch({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              workflow_id: 'deploy.yml',
-              ref: 'master',
-            });
-
-            core.info('Triggered the GitHub Pages deployment for the merged menu.');
+      - name: Merge only after exact-head CI and actual branch protection pass
+        if: steps.pin.outputs.head != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CONTROL_TOKEN: ${{ secrets.SUSHIRO_RELEASE_CONTROLS_TOKEN }}
+          PR: ${{ steps.create-pr.outputs.pull-request-number }}
+          BRANCH: ${{ steps.pin.outputs.branch }}
+          HEAD_SHA: ${{ steps.pin.outputs.head }}
+        run: |
+          success=false
+          for attempt in $(seq 1 45); do
+            runs=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/validate.yml/runs" -f head_sha="$HEAD_SHA" -f event=workflow_dispatch -f branch="$BRANCH")
+            run=$(python -c 'import json,sys; sys.path.insert(0,"scripts"); from instagram_release import verified_ci_run; print(verified_ci_run(json.load(sys.stdin), sys.argv[1], branch=sys.argv[2]) or "")' "$HEAD_SHA" "$BRANCH" <<< "$runs")
+            if [[ -n "$run" ]]; then
+              jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs")
+              if jq -e '(["validate","validate-local-scanner-windows"] - [.jobs[] | select(.conclusion == "success") | .name]) == []' <<< "$jobs"; then success=true; break; fi
+            fi
+            sleep 15
+          done
+          [[ "$success" == true ]]
+          test "$(gh run view "$run" --json headSha --jq .headSha)" = "$HEAD_SHA"
+          test "$(git ls-remote origin refs/heads/master | cut -f1)" = "$GITHUB_SHA"
+          test "$(gh pr view "$PR" --json headRefOid --jq .headRefOid)" = "$HEAD_SHA"
+          [[ -n "$CONTROL_TOKEN" ]]
+          mkdir -p .cache/release-controls
+          if ! GH_TOKEN="$CONTROL_TOKEN" gh api "repos/$GITHUB_REPOSITORY/branches/master/protection" > .cache/release-controls/branch.json; then printf 'null\n' > .cache/release-controls/branch.json; fi
+          python scripts/instagram_release.py check-controls \
+            --branch-protection .cache/release-controls/branch.json --branch-only
+          gh pr merge "$PR" --squash --match-head-commit "$HEAD_SHA"

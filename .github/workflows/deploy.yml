@@ -15,12 +15,13 @@ permissions:
   pages: write
   id-token: write
 
+concurrency:
+  group: sushiro-menu-publish
+  queue: max
+
 jobs:
   deploy:
     if: github.ref == 'refs/heads/master' && (!inputs.expected_sha || inputs.expected_sha == github.sha)
-    concurrency:
-      group: pages
-      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -31,8 +32,14 @@ jobs:
           EXPECTED: ${{ inputs.expected_sha }}
         run: |
           [[ -z "$EXPECTED" || "$EXPECTED" == "$GITHUB_SHA" ]]
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then [[ -n "$EXPECTED" ]]; fi
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
       - uses: actions/configure-pages@v5
+      - name: Build exact revision and asset manifest
+        run: python scripts/instagram_release.py write-pages-manifest --root . --revision "$GITHUB_SHA"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: '.'
@@ -41,3 +48,20 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: Verify the served menu, promotions, app and revision
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          mkdir -p .cache
+          for attempt in $(seq 1 12); do
+            if python scripts/instagram_release.py verify-pages --url "$PAGE_URL" --revision "$EXPECTED_SHA" --root . > .cache/pages-readback.log 2>&1; then
+              cat .cache/pages-readback.log
+              test "$(git ls-remote origin refs/heads/master | cut -f1)" = "$EXPECTED_SHA"
+              exit 0
+            fi
+            sleep 5
+          done
+          cat .cache/pages-readback.log
+          echo "::error::The served Pages revision or menu assets did not match the deployed commit."
+          exit 1

@@ -12,6 +12,12 @@ on:
       - ".github/workflows/**"
   push:
     branches: [master]
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Full commit SHA that the dispatched validation must check
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -20,6 +26,12 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
+      - name: Confirm the requested revision before running checks
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: test "$EXPECTED_SHA" = "$GITHUB_SHA"
+
       - name: Check out repository
         uses: actions/checkout@v4
 
@@ -29,7 +41,7 @@ jobs:
           python-version: "3.x"
 
       - name: Validate updater syntax
-        run: python -m py_compile scripts/update_menu.py scripts/detect_instagram_menu.py scripts/instagram_autopublish.py scripts/local_instagram_bridge.py scripts/instagram_release.py
+        run: python -m py_compile scripts/update_menu.py scripts/detect_instagram_menu.py scripts/instagram_autopublish.py scripts/instagram_candidate_queue.py scripts/local_instagram_bridge.py scripts/instagram_release.py
 
       - name: Validate menu data
         run: python scripts/update_menu.py --check
@@ -56,7 +68,7 @@ jobs:
         run: python -m unittest discover -s scripts -p 'test_local_instagram_bridge.py'
 
       - name: Validate JSON metadata
-        run: node -e "for (const file of ['menu.json','manifest.webmanifest','data/promotions.json','data/instagram_sources.json','data/instagram_scan_report.json','data/instagram_scan_report_review2.json','data/instagram_autopublish_policy.json','data/instagram_autopublish_live_scan_2026-11-19.json','data/autopublish_preview.json','data/autopublish_diff.json']) JSON.parse(require('fs').readFileSync(file,'utf8')); console.log('JSON metadata OK')"
+        run: node -e "for (const file of ['menu.json','manifest.webmanifest','data/promotions.json','data/instagram_sources.json','data/instagram_scan_report.json','data/instagram_scan_report_review2.json','data/instagram_autopublish_policy.json','data/instagram_autopublish_live_scan_2026-11-19.json','data/autopublish_preview.json','data/autopublish_diff.json','scripts/fixtures/instagram-pr27-campaign.json','scripts/fixtures/instagram-pr27-pr28-queue.json']) JSON.parse(require('fs').readFileSync(file,'utf8')); console.log('JSON metadata OK')"
 
       - name: Validate frontend JavaScript
         run: node -e "const fs=require('fs'); const html=fs.readFileSync('index.html','utf8'); const start=html.indexOf('<script>')+8; const end=html.lastIndexOf('</script>'); new Function(html.slice(start,end)); console.log('index JavaScript OK')"

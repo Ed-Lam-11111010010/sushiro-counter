@@ -1,0 +1,61 @@
+name: Read-only Instagram source verification
+
+on:
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Full revision SHA to verify without repository write credentials
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  public-source-check:
+    if: github.ref == 'refs/heads/master' || github.ref == 'refs/heads/experiment/instagram-auto-publish-plan-b'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out only the requested revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Pin and check public-source scanner
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: |
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$EXPECTED_SHA" == "$GITHUB_SHA" ]]
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Fetch public posts without tokens, cookies or write permissions
+        run: >-
+          python scripts/detect_instagram_menu.py
+          --output .cache/instagram-readonly/candidates.json
+          --state .cache/instagram-readonly/state.json
+          --report .cache/instagram-readonly/report.json
+      - name: Report source completeness and discovered posts
+        if: always()
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = Path('.cache/instagram-readonly/report.json')
+          if not report.exists():
+              print('No machine-readable report was produced; discovery is unverified.')
+          else:
+              data = json.loads(report.read_text(encoding='utf-8'))
+              print(json.dumps({key: data.get(key) for key in (
+                  'profileFetchStatus', 'postDiscoveryStatus', 'sourceStatus',
+                  'discoveryCoverage', 'discoveryComplete', 'posts', 'limitations'
+              )}, ensure_ascii=False, indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: instagram-public-source-readonly-${{ github.run_id }}
+          path: .cache/instagram-readonly
+          if-no-files-found: warn

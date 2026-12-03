@@ -129,7 +129,7 @@ class InstagramAutoPublishTests(unittest.TestCase):
         self.assertEqual(blocked["preview"]["summary"]["eligibleItems"], 0)
         self.assertIn("public_post_author_not_verified", blocked["preview"]["decisions"][0]["reasons"])
 
-    def test_contextual_hkd_requires_real_author_and_matching_price(self):
+    def test_contextual_hkd_requires_real_author_and_uses_refreshed_price(self):
         document, page = make_fixture(CAPTION.replace("HK$22", "$22"), post_id="PILOTHK02")
         fake_author_page = page.replace("Sushiro HK (@sushiro.hk) on Instagram", "Unrelated Brand on Instagram")
         foreign = evaluate(document, page=fake_author_page)
@@ -139,8 +139,9 @@ class InstagramAutoPublishTests(unittest.TestCase):
         tampered = copy.deepcopy(document)
         tampered["posts"][0]["items"][0]["priceText"] = "$23"
         mismatched = evaluate(tampered, page=page)
-        self.assertEqual(mismatched["preview"]["summary"]["eligibleItems"], 0)
-        self.assertIn("ambiguous_price_currency", mismatched["preview"]["decisions"][0]["reasons"])
+        self.assertEqual(mismatched["preview"]["summary"]["eligibleItems"], 1)
+        self.assertEqual(mismatched["preview"]["decisions"][0]["price"], 22)
+        self.assertTrue(mismatched["preview"]["decisions"][0]["candidateEvidenceRefreshed"])
 
     def test_contextual_hkd_never_ignores_real_branch_exclusions(self):
         caption = (
@@ -249,14 +250,15 @@ class InstagramAutoPublishTests(unittest.TestCase):
         drink = next(item for item in result["preview"]["decisions"] if item.get("itemName") == "聯乘飲品套裝")
         self.assertIn("promotion_start_date_missing", drink["reasons"])
 
-    def test_changed_caption_fingerprint_and_unusable_live_metadata_are_quarantined(self):
+    def test_changed_caption_is_reparsed_and_unusable_live_metadata_is_quarantined(self):
         document, changed_page = make_fixture(CAPTION.replace("HK$22", "HK$23"))
         original, _ = make_fixture()
         document["posts"] = original["posts"]
         result = evaluate(document, page=changed_page)
-        reasons = result["preview"]["decisions"][0]["reasons"]
-        self.assertIn("source_fingerprint_changed_since_scan", reasons)
-        self.assertEqual(result["preview"]["summary"]["eligibleItems"], 0)
+        self.assertEqual(result["preview"]["summary"]["eligibleItems"], 1)
+        decision = result["preview"]["decisions"][0]
+        self.assertEqual(decision["price"], 23)
+        self.assertTrue(decision["candidateEvidenceRefreshed"])
 
         document, _ = make_fixture()
         login_shell = '<meta property="og:description" content="Log in to Instagram to see photos and videos from friends and discover accounts you will love.">'
@@ -264,24 +266,27 @@ class InstagramAutoPublishTests(unittest.TestCase):
         reasons = result["preview"]["decisions"][0]["reasons"]
         self.assertIn("live_source_metadata_unusable", reasons)
 
-    def test_incomplete_scan_missing_checkpoint_or_missing_fingerprint_fails_closed(self):
+    def test_partial_discovery_and_missing_candidate_metadata_allow_verified_post_refresh(self):
         cases = []
         document, page = make_fixture()
         incomplete = copy.deepcopy(document)
         incomplete["discoveryComplete"] = False
         incomplete["postDiscoveryStatus"] = "partial"
-        cases.append((incomplete, page, "scan_missing_or_incomplete"))
+        cases.append((incomplete, page, "partial"))
         missing_fingerprint = copy.deepcopy(document)
         missing_fingerprint["posts"][0]["contentFingerprint"] = None
-        cases.append((missing_fingerprint, page, "source_fingerprint_missing"))
+        cases.append((missing_fingerprint, page, "fingerprint"))
         missing_observation = copy.deepcopy(document)
         missing_observation["posts"][0].pop("observedAt")
-        cases.append((missing_observation, page, "candidate_observation_time_missing"))
-        for candidate, source_page, expected in cases:
-            with self.subTest(reason=expected):
+        cases.append((missing_observation, page, "observation"))
+        for candidate, source_page, kind in cases:
+            with self.subTest(reason=kind):
                 result = evaluate(candidate, page=source_page)
-                self.assertEqual(result["preview"]["summary"]["eligibleItems"], 0)
-                self.assertIn(expected, result["preview"]["decisions"][0]["reasons"])
+                self.assertEqual(result["preview"]["summary"]["eligibleItems"], 1)
+                decision = result["preview"]["decisions"][0]
+                self.assertTrue(decision["candidateEvidenceRefreshed"])
+                if kind == "partial":
+                    self.assertFalse(result["preview"]["sourceReport"]["discoveryComplete"])
 
         same_day_future, _ = make_fixture()
         same_day_future["posts"][0]["observedAt"] = "2026-11-19T23:55:00+08:00"
@@ -309,12 +314,11 @@ class InstagramAutoPublishTests(unittest.TestCase):
 
     def test_missing_hkd_price_and_spend_threshold_names_are_not_eligible(self):
         document, page = make_fixture()
-        item = document["posts"][0]["items"][0]
-        for field in ("price", "currency", "priceConfidence", "priceSource"):
-            item.pop(field, None)
+        document["posts"][0]["items"][0].pop("price", None)
+        page = page.replace("HK$22", "")
         missing_price = evaluate(document, page=page)
         self.assertEqual(missing_price["preview"]["summary"]["eligibleItems"], 0)
-        self.assertIn("price_missing_or_not_positive", missing_price["preview"]["decisions"][0]["reasons"])
+        self.assertIn("no_item_candidates", missing_price["preview"]["decisions"][0]["reasons"])
 
         threshold, threshold_page = make_fixture(
             "📅販售期間：2026-11-20至2026-11-30 🍣消費滿200即可加購 HK$22 全港各分店有售",
@@ -344,7 +348,7 @@ class InstagramAutoPublishTests(unittest.TestCase):
             })
         blocked = evaluate(threshold, page=threshold_page)
         reasons = blocked["preview"]["decisions"][0]["reasons"]
-        self.assertIn("bundle_threshold_or_gift_not_a_standalone_menu_item", reasons)
+        self.assertIn("no_item_candidates", reasons)
 
     def test_merchandise_add_ons_thresholds_and_branch_restrictions_are_quarantined(self):
         for caption, expected in (
@@ -355,10 +359,12 @@ class InstagramAutoPublishTests(unittest.TestCase):
             result = evaluate(document, page=page)
             self.assertIn(expected, result["preview"]["decisions"][0]["reasons"])
 
-        document, page = make_fixture()
-        document["posts"][0]["items"][0]["purchaseCondition"] = "conditional-add-on"
+        document, page = make_fixture(
+            "📅販售期間：2026-11-20至2026-11-30 🍣限定壽司加購 HK$22 全港各分店有售",
+            post_id="ADDON01",
+        )
         result = evaluate(document, page=page)
-        self.assertIn("conditional_add_on_or_unknown_purchase_condition", result["preview"]["decisions"][0]["reasons"])
+        self.assertIn("bundle_threshold_or_gift_not_a_standalone_menu_item", result["preview"]["decisions"][0]["reasons"])
 
     def test_item_classification_and_branch_claims_must_match_live_caption(self):
         merchandise, merchandise_page = make_fixture(
@@ -370,8 +376,8 @@ class InstagramAutoPublishTests(unittest.TestCase):
         item["purchaseCondition"] = "standard"
         result = evaluate(merchandise, page=merchandise_page)
         reasons = result["preview"]["decisions"][0]["reasons"]
-        self.assertIn("live_item_type_mismatch", reasons)
-        self.assertIn("live_purchase_condition_mismatch", reasons)
+        self.assertIn("merchandise_or_unsupported_item_type", reasons)
+        self.assertIn("conditional_add_on_or_unknown_purchase_condition", reasons)
 
         no_scope, no_scope_page = make_fixture(
             "📅販售期間：2026-11-20至2026-11-30 🍣限定壽司 HK$22",
@@ -381,7 +387,7 @@ class InstagramAutoPublishTests(unittest.TestCase):
         no_scope_item["branchScope"] = "all-hk"
         no_scope_item["branchEvidenceText"] = "全港各分店有售"
         branch_result = evaluate(no_scope, page=no_scope_page)
-        self.assertIn("live_branch_scope_mismatch", branch_result["preview"]["decisions"][0]["reasons"])
+        self.assertIn("branch_scope_unknown_or_restricted", branch_result["preview"]["decisions"][0]["reasons"])
 
     def test_verified_catalog_duplicates_price_conflicts_and_id_collisions_are_quarantined(self):
         document, page = make_fixture()
@@ -396,11 +402,11 @@ class InstagramAutoPublishTests(unittest.TestCase):
         self.assertIn("verified_price_conflict", price_conflict["preview"]["decisions"][0]["reasons"])
 
         id_collision_menu = read_base_inputs()[2]
-        id_collision_menu["categories"]["test"] = [{"id": "instagram_safe123_08ca7e", "name": "其他菜式", "price": 18}]
-        # Use a known candidate ID to exercise the catalog ID collision path.
+        # Match the stable ID parsed from the current public caption. Candidate
+        # branch values are hints and cannot select the live item's ID.
         document_with_collision, collision_page = make_fixture()
-        document_with_collision["posts"][0]["items"][0]["id"] = "existing-collision"
-        id_collision_menu["categories"]["test"][0]["id"] = "existing-collision"
+        parsed_id = document_with_collision["posts"][0]["items"][0]["id"]
+        id_collision_menu["categories"]["test"] = [{"id": parsed_id, "name": "其他菜式", "price": 18}]
         id_collision = evaluate(document_with_collision, policy=policy, promotions=promotions, menu=id_collision_menu, page=collision_page)
         self.assertIn("menu_item_id_collision", id_collision["preview"]["decisions"][0]["reasons"])
 
@@ -485,12 +491,13 @@ class InstagramAutoPublishTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "allowlist"):
             autopublish.fetch_public_image_bytes("https://example.test/not-a-public-instagram-image.jpg")
 
-    def test_stale_evidence_and_feature_disabled_auto_publish_do_not_write_promotions(self):
+    def test_stale_candidate_is_refreshed_and_feature_disabled_auto_publish_does_not_write(self):
         document, page = make_fixture()
         stale = copy.deepcopy(document)
         stale["posts"][0]["observedAt"] = "2026-11-17T06:00:00+08:00"
         result = evaluate(stale, page=page)
-        self.assertIn("candidate_evidence_stale", result["preview"]["decisions"][0]["reasons"])
+        self.assertEqual(result["preview"]["summary"]["eligibleItems"], 1)
+        self.assertTrue(result["preview"]["decisions"][0]["candidateEvidenceRefreshed"])
 
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

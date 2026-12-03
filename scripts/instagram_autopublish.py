@@ -449,6 +449,7 @@ def _catalog_conflict(
     catalog_by_name: dict[str, dict[str, object]],
     catalog_by_id: dict[str, dict[str, object]],
     threshold: float,
+    allowed_promotion_id: str | None = None,
 ) -> list[str]:
     reasons: list[str] = []
     name = str(item.get("name", ""))
@@ -456,7 +457,17 @@ def _catalog_conflict(
     item_id = item.get("id")
     existing_id = item.get("existingMenuId")
     if isinstance(existing_id, str) and existing_id:
-        reasons.append("already_matches_live_menu")
+        existing_by_id = catalog_by_id.get(existing_id)
+        same_campaign = bool(
+            allowed_promotion_id
+            and existing_by_id
+            and existing_by_id.get("_source") == "promotion"
+            and isinstance(existing_by_id.get("_promotion"), dict)
+            and existing_by_id["_promotion"].get("id") == allowed_promotion_id
+            and _numeric_price(existing_by_id) == _numeric_price(item)
+        )
+        if not same_campaign:
+            reasons.append("already_matches_live_menu")
     if isinstance(item_id, str) and item_id in catalog_by_id:
         existing = catalog_by_id[item_id]
         if normalize_name(str(existing.get("name", ""))) != name_key:
@@ -466,9 +477,15 @@ def _catalog_conflict(
     existing = catalog_by_name.get(name_key)
     if existing:
         old_price, new_price = _numeric_price(existing), _numeric_price(item)
+        same_campaign = bool(
+            allowed_promotion_id
+            and existing.get("_source") == "promotion"
+            and isinstance(existing.get("_promotion"), dict)
+            and existing["_promotion"].get("id") == allowed_promotion_id
+        )
         if old_price is not None and new_price is not None and old_price != new_price:
             reasons.append("verified_price_conflict")
-        else:
+        elif not same_campaign:
             reasons.append("duplicate_verified_item")
     elif name_key:
         closest = max(
@@ -748,15 +765,17 @@ def _evaluate_item(
     if post.get("imageUrls") and policy.get("requireCompleteCarouselOcr") and not campaign_caption_confirmed:
         if not ocr_post or ocr_post.get("coverageComplete") is not True:
             reasons.append("carousel_media_not_fully_ocr_verified")
+    campaign_key = (
+        f"campaign-{json_digest([campaign_label, start_value])[:16]}" if campaign_caption_confirmed else post_id
+    )
+    expected_promotion_id = f"instagram-{campaign_key}-{start_value}" if campaign_caption_confirmed and start_value else None
     reasons.extend(_catalog_conflict(
         {**item, "price": price},
         catalog_by_name=catalog_by_name,
         catalog_by_id=catalog_by_id,
         threshold=float(policy["fuzzyNameMatchThreshold"]),
+        allowed_promotion_id=expected_promotion_id,
     ))
-    campaign_key = (
-        f"campaign-{json_digest([campaign_label, start_value])[:16]}" if campaign_caption_confirmed else post_id
-    )
     stable_item_id = stable_promotion_item_id(campaign_key, name)
     decision = {
         "postId": post_id,
@@ -869,6 +888,7 @@ def build_promotions(eligible: list[dict[str, object]], policy_version: str) -> 
             "availability": "售完即止；分店供應以官方公告為準。" if supply == "until-sold-out" else "期間限定；分店供應以官方公告為準。",
             "items": items,
             **({"supplyCondition": supply, "branchScope": "all-hk",
+                "campaignKey": post_id, "campaignLabel": label,
                 "lifecycle": {"revalidationIntervalDays": 1}} if label else {}),
             "verificationAudit": {
                 "method": "evidence-gated-instagram-policy",
@@ -882,10 +902,85 @@ def build_promotions(eligible: list[dict[str, object]], policy_version: str) -> 
                 "dateEvidenceText": records[0].get("dateEvidenceText"),
                 "branchEvidenceText": records[0].get("branchEvidenceText"),
                 "availabilityEvidenceText": records[0].get("availabilityEvidenceText"),
+                "sourceHistory": [{
+                    "sourcePostId": records[0]["postId"],
+                    "sourcePostIds": sorted({r["postId"] for r in records} | {
+                        detector.canonical_post_id(url) for r in records for url in r.get("equivalentSources", [])
+                    }),
+                    "sourceFingerprint": records[0]["fingerprint"],
+                    "observedAt": records[0].get("observedAt"),
+                    "dateEvidenceText": records[0].get("dateEvidenceText"),
+                    "branchEvidenceText": records[0].get("branchEvidenceText"),
+                    "availabilityEvidenceText": records[0].get("availabilityEvidenceText"),
+                }],
             },
         }
         promotions.append(promotion)
     return promotions
+
+
+def merge_campaign_extension(existing: dict[str, object], proposed: dict[str, object]) -> tuple[dict[str, object], set[str], set[str]]:
+    """Append verified products to the same campaign without replacing old evidence."""
+    structural_fields = ("id", "category", "startDate", "endDate", "supplyCondition", "branchScope")
+    if any(existing.get(field) != proposed.get(field) for field in structural_fields):
+        return copy.deepcopy(existing), set(), {str(item.get("id")) for item in proposed.get("items", [])}
+    if existing.get("verificationStatus") != "verified":
+        return copy.deepcopy(existing), set(), {str(item.get("id")) for item in proposed.get("items", [])}
+    merged = copy.deepcopy(existing)
+    items = [copy.deepcopy(item) for item in existing.get("items", [])]
+    names = {normalize_name(str(item.get("name", ""))): item for item in items}
+    ids = {str(item.get("id")): item for item in items}
+    added: set[str] = set()
+    conflicts: set[str] = set()
+    for candidate in proposed.get("items", []):
+        item_id = str(candidate.get("id", ""))
+        name_key = normalize_name(str(candidate.get("name", "")))
+        by_id = ids.get(item_id)
+        by_name = names.get(name_key)
+        if by_id or by_name:
+            previous = by_id or by_name
+            if (normalize_name(str(previous.get("name", ""))) != name_key
+                    or _numeric_price(previous) != _numeric_price(candidate)):
+                conflicts.add(item_id)
+            continue
+        if not item_id or not name_key:
+            conflicts.add(item_id)
+            continue
+        clone = copy.deepcopy(candidate)
+        items.append(clone)
+        ids[item_id] = clone
+        names[name_key] = clone
+        added.add(item_id)
+
+    if conflicts:
+        # A conflicting repeat cannot change any part of an existing campaign.
+        return copy.deepcopy(existing), set(), conflicts
+    merged["items"] = items
+    merged["sourceUrls"] = sorted(set(existing.get("sourceUrls", [])) | set(proposed.get("sourceUrls", [])))
+    old_date = existing.get("announcementDate")
+    new_date = proposed.get("announcementDate")
+    if old_date and new_date:
+        merged["announcementDate"] = min(str(old_date), str(new_date))
+    elif new_date:
+        merged["announcementDate"] = new_date
+    merged_audit = copy.deepcopy(existing.get("verificationAudit", {}))
+    new_audit = proposed.get("verificationAudit", {})
+    previous_post_ids = merged_audit.get("sourcePostIds")
+    next_post_ids = new_audit.get("sourcePostIds")
+    merged_audit["sourcePostIds"] = sorted(
+        set(previous_post_ids if isinstance(previous_post_ids, list) else [])
+        | set(next_post_ids if isinstance(next_post_ids, list) else [])
+    )
+    history = list(merged_audit.get("sourceHistory", []))
+    source = {key: new_audit.get(key) for key in (
+        "sourcePostId", "sourcePostIds", "sourceFingerprint", "observedAt", "dateEvidenceText",
+        "branchEvidenceText", "availabilityEvidenceText",
+    ) if key in new_audit}
+    if source and source not in history:
+        history.append(source)
+    merged_audit["sourceHistory"] = history
+    merged["verificationAudit"] = merged_audit
+    return merged, added, conflicts
 
 
 def evaluate_candidates(
@@ -915,24 +1010,34 @@ def evaluate_candidates(
     eligible_records: list[dict[str, object]] = []
     decisions: list[dict[str, object]] = []
 
-    for post in sorted(candidates["posts"], key=lambda value: (str(value.get("postId") or ""), str(value.get("url") or ""))):
-        post_id = str(post.get("postId") or detector.canonical_post_id(str(post.get("url", ""))))
+    for candidate_post in sorted(candidates["posts"], key=lambda value: (str(value.get("postId") or ""), str(value.get("url") or ""))):
+        post_id = str(candidate_post.get("postId") or detector.canonical_post_id(str(candidate_post.get("url", ""))))
         global_reasons: list[str] = []
-        if not scan_is_complete:
-            global_reasons.append("scan_missing_or_incomplete")
-        if candidates.get("profileFetchStatus") not in {None, "success"}:
-            global_reasons.append("instagram_profile_unavailable")
-        if candidates.get("sourceStatus") in {"partial", "unavailable"}:
-            global_reasons.append("candidate_source_status_partial")
-        if not isinstance(post.get("contentFingerprint"), str) or not re.fullmatch(r"[0-9a-f]{64}", str(post.get("contentFingerprint"))):
-            global_reasons.append("source_fingerprint_missing")
-        age_reason = evidence_age_reason(post, as_of, int(policy["maximumEvidenceAgeHours"]))
-        if age_reason:
+        age_reason = evidence_age_reason(candidate_post, as_of, int(policy["maximumEvidenceAgeHours"]))
+        if age_reason == "candidate_observation_time_in_future":
             global_reasons.append(age_reason)
         if post_id in set(policy["protectedPostIds"]):
             global_reasons.append("protected_pr_10_source_post")
 
         ocr_post = ocr_by_post.get(post_id)
+        fresh_post: dict[str, object] | None = None
+        live_error: str | None = None
+        url = str(candidate_post.get("url", ""))
+        if url not in live_cache:
+            # Candidate reports are discovery hints only. Re-fetch the canonical
+            # public post even when the profile scan was partial or the report is
+            # old, then extract current caption items and prices from that response.
+            live_cache[url] = build_live_snapshot(candidate_post, as_of=as_of, instagram_fetcher=instagram_fetcher)
+        fresh_post, live_error = live_cache[url]
+        if live_error:
+            global_reasons.extend(["live_source_not_verified", live_error])
+        else:
+            author = fresh_post.get("authorEvidence") if isinstance(fresh_post, dict) else None
+            if not isinstance(author, dict) or author.get("account") != policy["sourceAccount"]:
+                global_reasons.append("public_post_author_not_verified")
+                fresh_post = None
+
+        post = fresh_post if fresh_post is not None else candidate_post
         items, ocr_reasons = attach_ocr_items(post, ocr_post, policy)
         footer = detector.campaign_footer(str(post.get("caption", "")), detector.parse_published_date(post.get("publishedAt")))
         items = [detector.apply_campaign_evidence(
@@ -940,46 +1045,11 @@ def evaluate_candidates(
         ) for item in items]
         ocr_reasons.extend(verify_ocr_image_bytes(post, ocr_post, image_fetcher=image_fetcher))
         ocr_reasons = sorted(set(ocr_reasons))
-        viable_source_item = any(
-            item.get("priceConfidence") == "explicit-hkd"
-            or item.get("priceEvidenceSource") in {"ocr", "official-source"}
-            or (
-                policy.get("allowOfficialHkDollarContext") is True
-                and item.get("priceEvidenceSource") == "caption"
-                and item.get("priceConfidence") == "ambiguous-currency"
-                and isinstance(item.get("priceText"), str)
-                and re.fullmatch(r"\$\s*\d+(?:\.\d+)?", str(item["priceText"]).strip()) is not None
-            )
-            for item in items
-        )
-        fresh_post: dict[str, object] | None = None
-        live_error: str | None = None
-        if viable_source_item and not global_reasons:
-            url = str(post["url"])
-            if url not in live_cache:
-                live_cache[url] = build_live_snapshot(post, as_of=as_of, instagram_fetcher=instagram_fetcher)
-            fresh_post, live_error = live_cache[url]
-            if live_error:
-                global_reasons.append(live_error)
-            else:
-                author = fresh_post.get("authorEvidence") if isinstance(fresh_post, dict) else None
-                if not isinstance(author, dict) or author.get("account") != policy["sourceAccount"]:
-                    global_reasons.append("public_post_author_not_verified")
-                caption_only_campaign = bool(
-                    footer and fresh_post and not ocr_post
-                    and detector.caption_body(str(post.get("caption", ""))) == detector.caption_body(str(fresh_post["caption"]))
-                )
-                if fresh_post and not caption_only_campaign and fresh_post.get("contentFingerprint") != post.get("contentFingerprint"):
-                    global_reasons.append("source_fingerprint_changed_since_scan")
-                if fresh_post and post.get("publishedAt") != fresh_post.get("publishedAt"):
-                    global_reasons.append("publication_date_changed_since_scan")
-        elif viable_source_item and global_reasons:
-            live_error = "live_source_not_checked_due_to_incomplete_scan"
 
         if not items:
             decisions.append({
                 "postId": post_id,
-                "sourcePostUrl": post.get("url"),
+                "sourcePostUrl": candidate_post.get("url"),
                 "decision": "no_item_candidates",
                 "reasons": sorted(set(global_reasons + ocr_reasons or ["no_item_candidates"])),
             })
@@ -999,6 +1069,9 @@ def evaluate_candidates(
                 as_of=as_of,
                 official_fetcher=official_fetcher,
             )
+            decision["candidateObservedAt"] = candidate_post.get("observedAt")
+            decision["currentSourceObservedAt"] = post.get("observedAt") if fresh_post else None
+            decision["candidateEvidenceRefreshed"] = fresh_post is not None
             decisions.append(decision)
             if eligible_record:
                 eligible_records.append(eligible_record)
@@ -1038,10 +1111,31 @@ def evaluate_candidates(
             quarantine(duplicate, "duplicate_candidate_name")
 
     proposed_promotions = build_promotions(accepted, str(policy["policyVersion"]))
+    existing_by_id_for_limits = {
+        str(promotion.get("id")): promotion
+        for promotion in promotions.get("promotions", []) if isinstance(promotion, dict)
+    }
+
+    def resulting_campaign_size(proposed: dict[str, object]) -> int:
+        current = existing_by_id_for_limits.get(str(proposed.get("id")))
+        if not current:
+            return len(proposed.get("items", []))
+        current_items = [item for item in current.get("items", []) if isinstance(item, dict)]
+        known_ids = {str(item.get("id")) for item in current_items}
+        known_names = {normalize_name(str(item.get("name", ""))) for item in current_items}
+        additions = {
+            (str(item.get("id", "")), normalize_name(str(item.get("name", ""))))
+            for item in proposed.get("items", []) if isinstance(item, dict)
+            if str(item.get("id", "")) not in known_ids
+            and normalize_name(str(item.get("name", ""))) not in known_names
+        }
+        return len(current_items) + len(additions)
+
     limits_exceeded = (
         len(accepted) > int(policy["maximumItemsPerRun"])
         or len(proposed_promotions) > int(policy["maximumPromotionsPerRun"])
-        or any(len(p["items"]) > int(policy["maximumItemsPerCampaign"]) for p in proposed_promotions)
+        or any(resulting_campaign_size(p) > int(policy["maximumItemsPerCampaign"])
+               for p in proposed_promotions)
     )
     if limits_exceeded:
         for decision in decisions:
@@ -1056,26 +1150,59 @@ def evaluate_candidates(
     existing_categories = {str(promotion.get("category")) for promotion in existing_promotions.get("promotions", []) if isinstance(promotion, dict)}
     conflict_ids = {str(item.get("id")) for promotion in existing_promotions.get("promotions", []) if isinstance(promotion, dict) for item in promotion.get("items", []) if isinstance(item, dict)}
     protected_promotion_ids = set(policy["protectedPromotionIds"])
-    retained_promotions: list[dict[str, object]] = []
+    promotions_by_id = {
+        str(promotion.get("id")): promotion
+        for promotion in existing_promotions.get("promotions", []) if isinstance(promotion, dict)
+    }
+    changed_promotions: list[dict[str, object]] = []
     rejected_ids: set[str] = set()
     for proposed in proposed_promotions:
         protected = proposed["id"] in protected_promotion_ids
-        collision = proposed["id"] in existing_ids or proposed["category"] in existing_categories
+        current = promotions_by_id.get(str(proposed["id"]))
+        category_collision = proposed["category"] in existing_categories and current is None
         item_ids = {item["id"] for item in proposed["items"]}
-        if protected or collision or item_ids & conflict_ids or item_ids & catalog_by_id.keys():
+        current_item_ids = {
+            str(item.get("id")) for item in current.get("items", []) if isinstance(item, dict)
+        } if current else set()
+        item_id_conflicts = item_ids & (conflict_ids - current_item_ids)
+        if protected or category_collision or item_id_conflicts or (item_ids & catalog_by_id.keys() and current is None):
             reason = ("protected_promotion_id_collision" if protected else
-                      "promotion_id_or_category_conflict" if collision else "promotion_item_id_conflict")
+                      "promotion_id_or_category_conflict" if category_collision or (str(proposed["id"]) in existing_ids and current is None)
+                      else "promotion_item_id_conflict")
             for record in accepted:
                 if record["itemId"] in item_ids:
                     quarantine(record, reason)
             rejected_ids.update(item_ids)
+        elif current is not None:
+            merged, added, conflicts = merge_campaign_extension(current, proposed)
+            if conflicts:
+                for record in accepted:
+                    if record["itemId"] in conflicts:
+                        quarantine(record, "existing_campaign_product_conflict")
+                rejected_ids.update(conflicts)
+                safe_items = [item for item in proposed["items"] if str(item.get("id")) not in conflicts]
+                if safe_items:
+                    safe_proposal = {**proposed, "items": safe_items}
+                    merged, added, remaining = merge_campaign_extension(current, safe_proposal)
+                    if remaining:
+                        added = set()
+            if added or merged != current:
+                existing_promotions["promotions"] = [
+                    merged if str(row.get("id")) == str(proposed["id"]) else row
+                    for row in existing_promotions["promotions"]
+                ]
+                promotions_by_id[str(proposed["id"])] = merged
+                changed_promotions.append(merged)
         else:
-            retained_promotions.append(proposed)
-    proposed_promotions = retained_promotions
+            existing_promotions["promotions"].append(proposed)
+            promotions_by_id[str(proposed["id"])] = proposed
+            existing_ids.add(str(proposed["id"]))
+            existing_categories.add(str(proposed["category"]))
+            changed_promotions.append(proposed)
+    proposed_promotions = changed_promotions
     accepted = [record for record in accepted if record["itemId"] not in rejected_ids]
 
     next_promotions = copy.deepcopy(existing_promotions)
-    next_promotions["promotions"] = list(next_promotions.get("promotions", [])) + proposed_promotions
     if proposed_promotions:
         next_promotions["updatedAt"] = as_of.date().isoformat()
     update_menu.validate_promotion_data(next_promotions)
@@ -1096,6 +1223,7 @@ def evaluate_candidates(
             "discoveryComplete": scan_is_complete,
             "discoveryCoverage": candidates.get("discoveryCoverage", "unknown"),
             "postCount": len(candidates["posts"]),
+            "candidatePullRequests": candidates.get("candidatePullRequests", []),
         },
         "summary": {
             "candidateItems": sum(1 for decision in decisions if "itemName" in decision),
@@ -1114,13 +1242,23 @@ def evaluate_candidates(
         "mode": "dry-run",
         "policyVersion": policy["policyVersion"],
         "promotionsPath": "data/promotions.json",
-        "beforeSha256": json_digest(existing_promotions),
+        "beforeSha256": json_digest(promotions),
         "proposedSha256": json_digest(next_promotions),
-        "wouldChangePromotions": bool(proposed_promotions),
-        "addedPromotionIds": [promotion["id"] for promotion in proposed_promotions],
-        "removedPromotionIds": [],
-        "updatedVerifiedPromotionIds": [],
-        "existingPromotionCount": len(existing_promotions.get("promotions", [])),
+        "wouldChangePromotions": next_promotions != promotions,
+        "addedPromotionIds": sorted(
+            {str(p.get("id")) for p in next_promotions.get("promotions", [])}
+            - {str(p.get("id")) for p in promotions.get("promotions", [])}
+        ),
+        "removedPromotionIds": sorted(
+            {str(p.get("id")) for p in promotions.get("promotions", [])}
+            - {str(p.get("id")) for p in next_promotions.get("promotions", [])}
+        ),
+        "updatedVerifiedPromotionIds": sorted(
+            str(p.get("id")) for p in next_promotions.get("promotions", [])
+            if str(p.get("id")) in {str(old.get("id")) for old in promotions.get("promotions", [])}
+            and p != next((old for old in promotions.get("promotions", []) if old.get("id") == p.get("id")), None)
+        ),
+        "existingPromotionCount": len(promotions.get("promotions", [])),
         "proposedPromotionCount": len(next_promotions.get("promotions", [])),
     }
     return {"preview": preview, "diff": diff, "nextPromotions": next_promotions}

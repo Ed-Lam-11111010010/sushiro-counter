@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import hashlib
 import html
 import json
 import os
@@ -11,6 +12,8 @@ import subprocess
 from datetime import date, datetime, time
 from pathlib import Path
 from typing import Callable
+from urllib.parse import urljoin, urlparse
+from urllib.request import urlopen
 
 import detect_instagram_menu as detector
 import instagram_autopublish as policy
@@ -19,6 +22,9 @@ import update_menu
 ROOT = Path(__file__).resolve().parents[1]
 PR27 = ROOT / "scripts/fixtures/instagram-pr27-campaign.json"
 ARTIFACTS = ("data/promotions.json", "menu.json", "index.html", "data/instagram_release_audit.json")
+PAGES_MANIFEST = "sushiro-deployment.json"
+PAGES_ASSETS = ("menu.json", "data/promotions.json", "index.html")
+REQUIRED_RELEASE_CHECKS = {"validate", "validate-local-scanner-windows"}
 
 
 def fixture_document() -> tuple[dict, dict[str, str]]:
@@ -77,6 +83,7 @@ def write_bundle(destination: Path, result: dict, *, as_of: datetime, source_hea
     audit = {"schemaVersion": 1, "baseHead": base_head, "candidateHead": source_head,
              "verifiedAt": as_of.isoformat(), "policyVersion": result["preview"]["policyVersion"],
              "completeDiscovery": result["preview"]["sourceReport"]["discoveryComplete"],
+             "candidatePullRequests": result["preview"]["sourceReport"].get("candidatePullRequests", []),
              "diff": result["diff"], "rollbackBase": base_head,
              "sha256": {path: policy.file_digest(destination / path) for path in ARTIFACTS[:-1]}}
     policy.write_json(destination / ARTIFACTS[-1], audit)
@@ -140,14 +147,129 @@ def activate_staging(bundle: Path, pointer: Path, *, expected: str, health_probe
     os.replace(pending, pointer)
 
 
-def verified_ci_run(runs: dict, head: str, pr: int) -> int | None:
-    """Select only a successful Validate app PR run for the exact generated head."""
+def verified_ci_run(runs: dict, head: str, pr: int | None = None, branch: str | None = None) -> int | None:
+    """Select only successful Validate app CI tied to the exact head and target."""
     for run in runs["workflow_runs"]:
-        if (run.get("head_sha") == head and run.get("event") == "pull_request"
-                and run.get("conclusion") == "success"
-                and any(pull.get("number") == pr for pull in run.get("pull_requests", []))):
+        pr_run = (
+            run.get("event") == "pull_request"
+            and isinstance(pr, int)
+            and any(pull.get("number") == pr for pull in run.get("pull_requests", []))
+        )
+        dispatch_run = (
+            run.get("event") == "workflow_dispatch"
+            and isinstance(branch, str)
+            and run.get("head_branch") == branch
+        )
+        if run.get("head_sha") == head and run.get("conclusion") == "success" and (pr_run or dispatch_run):
             return run["id"]
     return None
+
+
+def require_expected_head(expected: str, actual: str) -> None:
+    """Fail closed when a concurrent update moved the base revision."""
+    if not re.fullmatch(r"[0-9a-f]{40}", expected) or actual != expected:
+        raise RuntimeError(f"master moved from the verified revision: expected {expected}, found {actual}")
+
+
+def branch_protection_findings(branch_protection: dict | None) -> list[str]:
+    findings: list[str] = []
+    if not isinstance(branch_protection, dict):
+        findings.append("master_branch_protection_unavailable")
+    else:
+        required = branch_protection.get("required_status_checks") or {}
+        contexts = set(required.get("contexts", [])) | {
+            check.get("context") for check in required.get("checks", []) if isinstance(check, dict)
+        }
+        if required.get("strict") is not True:
+            findings.append("master_requires_up_to_date_checks")
+        for context in sorted(REQUIRED_RELEASE_CHECKS - contexts):
+            findings.append(f"required_check_missing:{context}")
+        if not (branch_protection.get("enforce_admins") or {}).get("enabled"):
+            findings.append("master_admin_bypass_not_disabled")
+    return findings
+
+
+def release_control_findings(
+    branch_protection: dict | None,
+    environment: dict | None,
+    deployment_branch_policies: list[dict] | None,
+) -> list[str]:
+    """Require actual GitHub protections before any production mutation."""
+    findings = branch_protection_findings(branch_protection)
+    if not isinstance(environment, dict):
+        findings.append("instagram_release_environment_missing")
+    else:
+        if environment.get("can_admins_bypass") is not False:
+            findings.append("instagram_release_environment_admin_bypass_enabled")
+        rules = environment.get("protection_rules")
+        reviewers = [
+            reviewer
+            for rule in (rules if isinstance(rules, list) else [])
+            if isinstance(rule, dict) and rule.get("type") == "required_reviewers"
+            for reviewer in rule.get("reviewers", [])
+        ]
+        if not reviewers:
+            findings.append("instagram_release_environment_requires_reviewer")
+        branch_policy = environment.get("deployment_branch_policy") or {}
+        if branch_policy.get("protected_branches") is not True and branch_policy.get("custom_branch_policies") is not True:
+            findings.append("instagram_release_environment_branch_restriction_missing")
+        if isinstance(deployment_branch_policies, dict):
+            policies = deployment_branch_policies.get("branch_policies", [])
+        else:
+            policies = deployment_branch_policies or []
+        if policies and {entry.get("name") for entry in policies if isinstance(entry, dict)} != {"master"}:
+            findings.append("instagram_release_environment_not_master_only")
+        elif branch_policy.get("custom_branch_policies") is True and not policies:
+            findings.append("instagram_release_environment_branch_policy_unreadable")
+    return findings
+
+
+def write_deployment_manifest(root: Path, revision: str) -> dict:
+    if not re.fullmatch(r"[0-9a-f]{40}", revision):
+        raise ValueError("Pages deployment requires a full revision SHA")
+    assets = {path: policy.file_digest(root / path) for path in PAGES_ASSETS}
+    manifest = {"schemaVersion": 1, "revision": revision, "sha256": assets}
+    policy.write_json(root / PAGES_MANIFEST, manifest)
+    return manifest
+
+
+def verify_pages_deployment(
+    base_url: str,
+    expected_revision: str,
+    root: Path,
+    *,
+    fetcher: Callable = urlopen,
+) -> dict:
+    """Read back the deployed revision and exact menu/application bytes."""
+    parsed = urlparse(base_url)
+    if parsed.scheme not in {"https", "http"} or not parsed.netloc:
+        raise ValueError("Pages URL must be an absolute HTTP(S) URL")
+    if parsed.scheme != "https" and parsed.hostname not in {"localhost", "127.0.0.1", "::1"}:
+        raise ValueError("HTTP deployment verification is limited to loopback staging")
+    base = base_url.rstrip("/") + "/"
+
+    def get(path: str) -> bytes:
+        response = fetcher(urljoin(base, path.lstrip("/")), timeout=20)
+        return response.read()
+
+    manifest = json.loads(get(PAGES_MANIFEST).decode("utf-8"))
+    if manifest.get("schemaVersion") != 1 or manifest.get("revision") != expected_revision:
+        raise RuntimeError("Served Pages revision does not match the expected commit")
+    expected_assets = {path: policy.file_digest(root / path) for path in PAGES_ASSETS}
+    if manifest.get("sha256") != expected_assets:
+        raise RuntimeError("Local deployment artifact does not match its revision manifest")
+    served = {}
+    for path in PAGES_ASSETS:
+        content = get(path)
+        digest = hashlib.sha256(content).hexdigest()
+        if digest != expected_assets[path]:
+            raise RuntimeError(f"Served Pages asset differs from the requested revision: {path}")
+        served[path] = digest
+        if path == "menu.json":
+            update_menu.validate_menu(json.loads(content.decode("utf-8")))
+        elif path == "data/promotions.json":
+            update_menu.validate_promotion_data(json.loads(content.decode("utf-8")))
+    return {"revision": manifest["revision"], "sha256": served, "verifiedUrl": base}
 
 
 def prepare_rollback(destination: Path, base_head: str, *, current_bundle: Path = ROOT) -> None:
@@ -176,13 +298,47 @@ def prepare_rollback(destination: Path, base_head: str, *, current_bundle: Path 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("fixture", "live-preview", "release", "revalidate", "rollback"))
+    parser.add_argument("mode", choices=("fixture", "live-preview", "release", "revalidate", "rollback",
+                                         "check-controls", "write-pages-manifest", "verify-pages"))
     parser.add_argument("--input", type=Path)
-    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--output", type=Path)
     parser.add_argument("--candidate-head", default="")
     parser.add_argument("--base-head", default="")
     parser.add_argument("--as-of", type=date.fromisoformat)
+    parser.add_argument("--branch-protection", type=Path)
+    parser.add_argument("--environment-json", type=Path)
+    parser.add_argument("--branch-policies", type=Path)
+    parser.add_argument("--branch-only", action="store_true")
+    parser.add_argument("--root", type=Path, default=ROOT)
+    parser.add_argument("--url")
+    parser.add_argument("--revision")
     args = parser.parse_args()
+    if args.mode == "check-controls":
+        def read_control(path: Path | None):
+            return json.loads(path.read_text(encoding="utf-8")) if path else None
+
+        branch = read_control(args.branch_protection)
+        environment = read_control(args.environment_json)
+        policies = read_control(args.branch_policies)
+        findings = branch_protection_findings(branch) if args.branch_only else release_control_findings(
+            branch, environment, policies
+        )
+        print(json.dumps({"ready": not findings, "findings": findings}))
+        if findings:
+            raise SystemExit(2)
+        return
+    if args.mode == "write-pages-manifest":
+        if not args.revision:
+            parser.error("write-pages-manifest requires --revision")
+        print(json.dumps(write_deployment_manifest(args.root, args.revision)))
+        return
+    if args.mode == "verify-pages":
+        if not args.revision or not args.url:
+            parser.error("verify-pages requires --url and --revision")
+        print(json.dumps(verify_pages_deployment(args.url, args.revision, args.root)))
+        return
+    if args.output is None:
+        parser.error(f"{args.mode} requires --output")
     check_destination(args.output)
     config = policy.read_json(policy.POLICY_PATH)
     current = policy.read_json(policy.PROMOTIONS_PATH)
@@ -212,8 +368,6 @@ def main() -> None:
             now = datetime.combine(args.as_of, time.min, tzinfo=detector.HONG_KONG_TZ)
     result = policy.evaluate_candidates(candidates, current, policy.read_json(policy.MENU_PATH), config,
                                         as_of=now, instagram_fetcher=fetcher)
-    if args.mode == "release" and not result["preview"]["sourceReport"]["discoveryComplete"]:
-        raise PermissionError("Publishing requires complete discovery")
     write_bundle(args.output, result, as_of=now, source_head=args.candidate_head, base_head=args.base_head)
     verify_bundle(args.output)
     print(json.dumps(result["preview"]["summary"]))

@@ -1,4 +1,8 @@
-# Instagram Phase 2: evidence, staging and release
+# Instagram Phase 2: evidence, staging and release (historical)
+
+> This records the initial Phase 2 design. The current implementation, release
+> settings and verified blockers are documented in
+> [instagram-release-phase3.md](instagram-release-phase3.md).
 
 This experiment keeps `productionEnabled: false` and `killSwitch: true`. PR #27 is read-only
 input, and the tracked menu and promotion files on this branch are the merged `master`

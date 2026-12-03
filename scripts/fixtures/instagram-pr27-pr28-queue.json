@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "source": "Read-only snapshot of candidate data from Ed-Lam-11111010010/sushiro-counter PRs #27 and #28 on 2026-12-03. Signed media URLs omitted.",
+  "cases": [
+    {
+      "pullRequest": 27,
+      "headSha": "57352c45f9682028d6b9802cb421e4ba3687da66",
+      "createdAt": "2026-12-02T10:27:22Z",
+      "expectedWinterProducts": 10,
+      "campaignFixture": "instagram-pr27-campaign.json"
+    },
+    {
+      "pullRequest": 28,
+      "headSha": "b72dd2d6740f6e613aa609c662b2a8fd1d31e3cd",
+      "createdAt": "2026-12-03T02:20:35Z",
+      "expectedPostId": "DgeAZ2oQFDs",
+      "expectedName": "特盛海灣貝海苔包配飛魚子",
+      "expectedPriceText": "$17",
+      "candidateDocument": {
+        "schemaVersion": 1,
+        "account": "sushiro.hk",
+        "requiresReview": true,
+        "postDiscoveryStatus": "found",
+        "profileFetchStatus": "success",
+        "sourceStatus": "posts_found",
+        "discoveryCoverage": "public-html-best-effort-not-exhaustive",
+        "discoveryComplete": true,
+        "posts": [
+          {
+            "postId": "DgeAZ2oQFDs",
+            "reviewStatus": "review-only",
+            "requiresReview": true,
+            "url": "https://www.instagram.com/p/DgeAZ2oQFDs/",
+            "publishedAt": "2026-12-02",
+            "caption": "51 likes, 1 comments - sushiro.hk 建立於 December 2, 2026 : \"＼🏙️第二彈超插牌！2年級生、懷玉・玉折篇角色登場！💠／ 🐚特盛海灣貝海苔包配飛魚子｜$17 附送聯乘限定插牌（後半共5款，款式隨機） 📅販售期間：12月1日起～售完即止 💦肉質軟嫩特盛海灣貝，清甜鮮爽🍃 👉🏻5款插牌集合2年級生3位同懷玉・玉折篇嘅五條 悟與夏油 傑！📷 搭配霓虹燈牌同香港街道風景🌃！ ✮ ⋆ ˚｡𖦹 ⋆｡°✩⋆⭒˚.⋆✮ ⋆ ˚｡𖦹 ⋆｡°✩✮ ⋆ ˚｡𖦹 ⋆｡°✩⋆⭒˚.⋆✮ ⋆ ˚｡𖦹 ⋆｡°✩ ✨咒術迴戰聯乘限定商品於11月17日（二）正式開售 ✨所有聯乘壽司於11月17日至12月1日以赤醋飯提供，12月2日起以白醋飯提供至售完即止 ✨咒術迴戰聯乘限定商品於壽司郎全線分店有售（灣仔英皇集團中心店、深水埗西九龍中心店除外） ✨期間限定商品及加購精品數量有限，售完即止（灣仔英皇集團中心店、深水埗西九龍中心店除外）庫存數量可參閱：https://shorturl.at/2IEc7，表格內之數量僅供參考，實際庫存請以現場情況為準 ✨詳情請向店員查詢 ------------------------------------------------------ 壽司郎分店地址 及 菜單請參閱：https://sushirohk.com.hk/ ------------------------------------------------------ #壽司郎 #スシロー #SUSHIRO #香港壽司郎 #咒術迴戰 #咒術迴戰壽司郎聯乘\".",
+            "contentFingerprint": "238ac2d1f529aecf64ab388111f513a7f7ac6177157d20d837468c56d27547be",
+            "observedAt": "2026-12-03T10:19:41+08:00",
+            "items": [
+              {
+                "id": "instagram_6fe0b1811628",
+                "name": "特盛海灣貝海苔包配飛魚子",
+                "itemType": "dish",
+                "foodCategory": "food",
+                "purchaseCondition": "standard",
+                "dateReviewRequired": true,
+                "priceEvidenceSource": "caption",
+                "priceEvidenceQuote": "$17",
+                "priceEvidenceText": "折篇角色登場！💠／ 🐚特盛海灣貝海苔包配飛魚子｜$17",
+                "branchScope": "restricted",
+                "branchEvidenceText": "式開售 ✨所有聯乘壽司於11月17日至12月1日以赤醋飯提供，12月2日起以白醋飯提供至售完即止 ✨咒術迴戰聯乘限定商品於壽司郎全線分店有售（灣仔英皇集團中心店、深水埗西九龍中心店除外） ✨期間限定商品及加購精品數量有限，售完即止（灣仔英皇集團中心店、深水埗西九龍中心店除外）庫存數量可參閱：https://shorturl.at/2IEc7，表格內之數量僅供參考，實際庫存請以現場情",
+                "branchExclusions": [
+                  "式開售 ✨所有聯乘壽司於11月17日至12月1日以赤醋飯提供，12月2日起以白醋飯提供至售完即止 ✨咒術迴戰聯乘限定商品於壽司郎全線分店有售（灣仔英皇集團中心店、深水埗西九龍中心店除外） ✨期間限定商品及加購精品數量有限，售完即止（灣仔英皇集團"
+                ],
+                "startDate": "2026-12-01",
+                "supplyCondition": "until-sold-out",
+                "availabilityEvidenceText": "12月1日 起～售完即止",
+                "dateEvidenceText": "12月1日 起～售完即止",
+                "dateConfidence": "explicit-section",
+                "priceText": "$17",
+                "priceSource": "ambiguous-caption",
+                "priceConfidence": "ambiguous-currency"
+              }
+            ],
+            "imageUrls": []
+          }
+        ]
+      }
+    }
+  ]
+}
