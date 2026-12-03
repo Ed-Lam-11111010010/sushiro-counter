@@ -1,3 +1,4 @@
+import base64
 import copy
 import html
 import json
@@ -11,6 +12,7 @@ from datetime import date, datetime, timedelta, timezone
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest.mock import patch
 
 import instagram_release as release
 import instagram_autopublish as policy
@@ -32,6 +34,7 @@ class ReleaseTests(unittest.TestCase):
         self.menu = policy.read_json(policy.MENU_PATH)
         self.promotions = policy.read_json(policy.PROMOTIONS_PATH)
         self.config = policy.read_json(policy.POLICY_PATH)
+        self.config.update({"productionEnabled": False, "killSwitch": True, "approvedPolicyVersion": None})
         # This fixture still tests a fresh release after the campaign exists.
         self.menu["categories"].pop("期間限定・冬日拖羅祭・2026-12-02", None)
         self.promotions["promotions"] = [
@@ -134,6 +137,12 @@ class ReleaseTests(unittest.TestCase):
         self.assertIsNone(release.verified_ci_run({"workflow_runs": [row]}, "b" * 40, 27))
         self.assertIsNone(release.verified_ci_run({"workflow_runs": [row]}, "a" * 40, 28))
         self.assertIsNone(release.verified_ci_run({"workflow_runs": [{**row, "conclusion": "failure"}]}, "a" * 40, 27))
+        dispatch = {**row, "id": 13, "event": "workflow_dispatch", "head_branch": "chore/auto-menu-update",
+                    "pull_requests": []}
+        self.assertEqual(release.verified_ci_run({"workflow_runs": [dispatch]}, "a" * 40,
+                                                 branch="chore/auto-menu-update"), 13)
+        self.assertIsNone(release.verified_ci_run({"workflow_runs": [dispatch]}, "a" * 40,
+                                                  branch="automation/other"))
 
     def test_failed_deploy_and_tamper_preserve_previous_then_can_rollback(self):
         result = self.calculate()
@@ -176,15 +185,195 @@ class ReleaseTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "changed after validation"):
                 release.prepare_rollback(Path(folder) / "blocked", head, current_bundle=released)
 
-    def test_production_gate_stays_closed_even_with_environment_override(self):
+    def test_rollback_after_campaign_extension_preserves_the_published_winter_items(self):
+        published = self.calculate()
+        campaign = next(row for row in published["nextPromotions"]["promotions"]
+                        if "冬日拖羅祭" in row["category"])
+        published_ids = {item["name"]: item["id"] for item in campaign["items"]}
+        published_prices = {item["name"]: item["price"] for item in campaign["items"]}
+        name = "冬日蟹肉茶碗蒸"
+        url = "https://www.instagram.com/p/DgRollbackExtension/"
+        caption = f"🍣{name}｜$19 {policy.read_json(release.PR27)['posts'][0]['footer']}"
+        metadata = {"og:description": caption, "og:url": url, "author": "sushiro.hk",
+                    "article:published_time": "2026-12-03T10:00:00+08:00"}
+        post = policy.detector.make_candidate(url, metadata, today=NOW.date())
+        post["observedAt"] = NOW.isoformat()
+        page = "".join(f'<meta property="{key}" content="{html.escape(value, quote=True)}">'
+                       for key, value in metadata.items())
+        document = {"schemaVersion": 1, "account": "sushiro.hk", "requiresReview": True,
+                    "postDiscoveryStatus": "found", "profileFetchStatus": "success", "sourceStatus": "posts_found",
+                    "discoveryCoverage": "public-html-best-effort-not-exhaustive", "discoveryComplete": True,
+                    "posts": [post]}
+        extension = policy.evaluate_candidates(
+            document, published["nextPromotions"], self.menu, self.config,
+            as_of=NOW, instagram_fetcher={url: page}.__getitem__,
+        )
         with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            baseline = root / "published"
+            current = root / "extended-release"
+            rollback = root / "rollback"
+            baseline_head = "b" * 40
+            released_head = "c" * 40
+            release.write_bundle(baseline, published, as_of=NOW, source_head="PR27", base_head=baseline_head)
+            release.write_bundle(current, extension, as_of=NOW, source_head="extension", base_head=released_head)
+            baseline_files = {path: (baseline / path).read_bytes() for path in release.ARTIFACTS[:-1]}
+
+            def show_baseline(command, **_kwargs):
+                path = command[2].split(":", 1)[1]
+                return baseline_files[path]
+
+            with patch.object(release.subprocess, "run") as merge_base, \
+                 patch.object(release.subprocess, "check_output", side_effect=show_baseline):
+                release.prepare_rollback(rollback, "d" * 40, current_bundle=current)
+            merge_base.assert_called_once()
+
+            restored = policy.read_json(rollback / "data/promotions.json")
+            restored_campaign = next(row for row in restored["promotions"] if row["id"] == campaign["id"])
+            self.assertEqual({item["name"]: item["id"] for item in restored_campaign["items"]}, published_ids)
+            self.assertEqual({item["name"]: item["price"] for item in restored_campaign["items"]}, published_prices)
+            self.assertEqual(len(policy.read_json(rollback / "menu.json")["categories"][campaign["category"]]), 10)
+            self.assertNotIn(name, published_ids)
+
+    def test_disabled_policy_fixture_stays_closed_even_with_environment_overrides(self):
+        with tempfile.TemporaryDirectory() as folder:
+            closed_policy = Path(folder) / "closed-policy.json"
+            config = {**self.config, "productionEnabled": False, "killSwitch": True}
+            closed_policy.write_text(json.dumps(config), encoding="utf-8")
+            environment = {
+                **os.environ,
+                "SUSHIRO_INSTAGRAM_AUTOPUBLISH_ENABLED": "true",
+                "SUSHIRO_INSTAGRAM_AUTOPUBLISH_KILL_SWITCH": "false",
+                "SUSHIRO_INSTAGRAM_AUTOPUBLISH_APPROVED_POLICY_VERSION": config["policyVersion"],
+            }
             result = subprocess.run(
                 [sys.executable, str(release.ROOT / "scripts/instagram_release.py"), "rollback",
-                 "--output", folder, "--base-head", "a" * 40], capture_output=True, text=True,
+                 "--output", folder, "--base-head", "a" * 40, "--policy", str(closed_policy)],
+                capture_output=True, text=True, env=environment,
             )
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("policy_production_flag_disabled", result.stderr)
-            self.assertEqual(list(Path(folder).iterdir()), [])
+            self.assertEqual(set(Path(folder).iterdir()), {closed_policy})
+
+    def test_deployment_run_and_persisted_readback_are_exact_and_fail_closed(self):
+        revision = "a" * 40
+        request_id = "instagram-4703"
+        run = {
+            "id": 7, "event": "workflow_dispatch", "head_branch": "master",
+            "head_sha": revision, "display_title": release.pages_run_name(revision, request_id),
+            "html_url": "https://github.com/example/repo/actions/runs/7",
+        }
+        self.assertEqual(release.select_pages_deployment_run({"workflow_runs": [run]}, revision, request_id), run)
+        self.assertIsNone(release.select_pages_deployment_run({"workflow_runs": [run]}, revision, "other"))
+        readback = {"revision": revision, "verifiedUrl": "https://ed-lam-11111010010.github.io/sushiro-counter/",
+                    "sha256": {path: "b" * 64 for path in release.PAGES_ASSETS}}
+        receipt = release.deployment_result_document(revision, request_id, "success", "success", readback)
+        self.assertEqual(release.verify_deployment_result(receipt, revision, request_id), receipt)
+        failed = release.deployment_result_document(revision, request_id, "failure", "skipped", None, "deployment action failed")
+        with self.assertRaisesRegex(RuntimeError, "did not verify"):
+            release.verify_deployment_result(failed, revision, request_id)
+
+    def test_waiter_releases_publish_lock_and_persists_success_and_failure_receipts(self):
+        revision = "a" * 40
+        request_id = "official-4704"
+        row = {
+            "id": 8, "event": "workflow_dispatch", "head_branch": "master", "head_sha": revision,
+            "display_title": release.pages_run_name(revision, request_id),
+            "html_url": "https://github.com/example/repo/actions/runs/8",
+        }
+        readback = {"revision": revision, "verifiedUrl": "https://example.github.io/app/",
+                    "sha256": {path: "c" * 64 for path in release.PAGES_ASSETS}}
+
+        def run_waiter(*, conclusion="success", status="verified"):
+            cache = release.ROOT / ".cache"
+            cache.mkdir(exist_ok=True)
+            with tempfile.TemporaryDirectory(dir=cache) as folder:
+                calls = []
+
+                def fake_runner(command, **kwargs):
+                    calls.append((command, kwargs.get("env", {})))
+                    if command[:3] == ["gh", "api", "--paginate"]:
+                        stdout = json.dumps({"workflow_runs": [row]})
+                    elif command[:3] == ["gh", "api", "repos/example/repo/actions/runs/8"]:
+                        stdout = json.dumps({"status": "completed", "conclusion": conclusion})
+                    elif command[:3] == ["gh", "run", "download"]:
+                        directory = Path(command[command.index("--dir") + 1])
+                        directory.mkdir(parents=True, exist_ok=True)
+                        result = release.deployment_result_document(
+                            revision, request_id, "success" if status == "verified" else "failure",
+                            "success" if status == "verified" else "failure", readback if status == "verified" else None,
+                        )
+                        (directory / "deployment-result.json").write_text(json.dumps(result), encoding="utf-8")
+                        stdout = ""
+                    else:
+                        raise AssertionError(command)
+                    return subprocess.CompletedProcess(command, 0, stdout=stdout, stderr="")
+
+                output = Path(folder) / "wait"
+                if status == "verified" and conclusion == "success":
+                    result = release.wait_for_pages_deployment(
+                        "example/repo", revision, request_id, output, attempts=1, interval_seconds=0,
+                        runner=fake_runner, sleeper=lambda _: None,
+                    )
+                    self.assertTrue((output / "pages-verification.json").exists())
+                    self.assertEqual(result["status"], "verified")
+                else:
+                    with self.assertRaisesRegex(RuntimeError, "did not verify|workflow conclusion"):
+                        release.wait_for_pages_deployment(
+                            "example/repo", revision, request_id, output, attempts=1, interval_seconds=0,
+                            runner=fake_runner, sleeper=lambda _: None,
+                        )
+                    saved = policy.read_json(output / "pages-verification.json")
+                    self.assertEqual(saved["status"], "failed")
+                return calls
+
+        success_calls = run_waiter()
+        self.assertTrue(any(command[:3] == ["gh", "run", "download"] for command, _ in success_calls))
+        run_waiter(conclusion="failure", status="failed")
+
+        for path in (".github/workflows/update-menu.yml", ".github/workflows/instagram-autopublish.yml"):
+            text = (release.ROOT / path).read_text(encoding="utf-8")
+            waiter = text.split("  wait-for-pages:", 1)[1]
+            self.assertNotIn("concurrency:", waiter)
+            self.assertIn("wait-pages", waiter)
+
+    def test_generated_instagram_pr_push_uses_ephemeral_auth_and_pins_exact_head(self):
+        token = "ephemeral-test-token"
+        head = "d" * 40
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "repo"
+            root.mkdir()
+            bundle = Path(folder) / "bundle"
+            release.write_bundle(bundle, self.calculate(), as_of=NOW, source_head="candidate", base_head="a" * 40)
+            calls = []
+
+            def fake_runner(command, **kwargs):
+                calls.append((command, kwargs.get("env", {})))
+                if command[:3] == ["git", "rev-parse", "HEAD"]:
+                    stdout = head + "\n"
+                elif command[:3] == ["gh", "pr", "view"]:
+                    stdout = json.dumps({"number": 42, "url": "https://github.com/example/repo/pull/42", "headRefOid": head})
+                else:
+                    stdout = ""
+                return subprocess.CompletedProcess(command, 0, stdout=stdout, stderr="")
+
+            result = release.create_release_proposal(
+                bundle, "automation/instagram-release-test-run", token, root=root,
+                runner=fake_runner, base_environment={"PATH": os.environ.get("PATH", ""), "GH_TOKEN": token},
+            )
+            self.assertEqual(result["number"], 42)
+            self.assertEqual(result["headSha"], head)
+            push = next((command, env) for command, env in calls if command[:2] == ["git", "push"])
+            push_command, push_env = push
+            self.assertEqual(push_command, ["git", "push", "origin", "HEAD:refs/heads/automation/instagram-release-test-run"])
+            self.assertEqual(push_env["GIT_CONFIG_COUNT"], "1")
+            self.assertIn(".extraheader", push_env["GIT_CONFIG_KEY_0"])
+            decoded = base64.b64decode(push_env["GIT_CONFIG_VALUE_0"].split(" ", 2)[2]).decode("utf-8")
+            self.assertEqual(decoded, f"x-access-token:{token}")
+            self.assertNotIn("GH_TOKEN", push_env)
+            gh_create_env = next(env for command, env in calls if command[:3] == ["gh", "pr", "create"])
+            self.assertEqual(gh_create_env.get("GH_TOKEN"), token)
+            self.assertFalse((root / ".git" / "config").exists())
 
     def test_pr27_pr28_queue_processes_both_and_never_duplicates_the_scallop(self):
         fixture = policy.read_json(release.ROOT / "scripts/fixtures/instagram-pr27-pr28-queue.json")
@@ -441,15 +630,49 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn("instagram_release_environment_requires_reviewer",
                       release.release_control_findings(protection, no_reviewers,
                                                         {"branch_policies": [{"name": "master"}]}))
-        for path in (".github/workflows/update-menu.yml", ".github/workflows/instagram-autopublish.yml",
-                     ".github/workflows/deploy.yml"):
-            text = (release.ROOT / path).read_text(encoding="utf-8")
-            self.assertIn("group: sushiro-menu-publish", text)
-            self.assertIn("queue: max", text)
+        official = (release.ROOT / ".github/workflows/update-menu.yml").read_text(encoding="utf-8")
+        self.assertIn("group: sushiro-menu-publish", official)
+        self.assertIn("queue: max", official)
+        self.assertNotIn("SUSHIRO_RELEASE_CONTROLS_TOKEN", official)
+        self.assertIn("gh pr merge \"$PR\" --squash --match-head-commit \"$HEAD_SHA\"", official)
+        self.assertIn("gh workflow run deploy.yml --ref master -f expected_sha=\"$MERGED_SHA\"", official)
+        self.assertIn("actions/checkout", official)
+        self.assertIn("wait-for-pages:", official)
+        self.assertIn('cron: "0 22 * * *"', official)
+        pin_step = official.split("      - name: Pin the generated menu PR head", 1)[1].split(
+            "      - name: Dispatch required Ubuntu and Windows checks", 1)[0]
+        self.assertIn("mkdir -p .cache", pin_step)
+
+        publisher_workflow = (release.ROOT / ".github/workflows/instagram-autopublish.yml").read_text(encoding="utf-8")
+        release_job = publisher_workflow.split("  release:", 1)[1].split("  wait-for-pages:", 1)[0]
+        self.assertIn("group: sushiro-menu-publish", release_job)
+        self.assertIn("queue: max", release_job)
+        self.assertIn("gh workflow run deploy.yml --ref master -f expected_sha=\"$MERGED_SHA\"", release_job)
+        self.assertIn("instagram_release.py propose", release_job)
+        self.assertIn("gh pr merge \"$PR\" --squash --match-head-commit \"$HEAD_SHA\"", release_job)
+        self.assertIn("SUSHIRO_RELEASE_CONTROLS_TOKEN", release_job)
+        self.assertIn("CONTROL_TOKEN: ${{ secrets.SUSHIRO_RELEASE_CONTROLS_TOKEN }}", release_job)
+        self.assertIn("GH_TOKEN: ${{ github.token }}", release_job)
+        self.assertIn('GH_TOKEN="$CONTROL_TOKEN" gh api "repos/$GITHUB_REPOSITORY/branches/master/protection"', release_job)
+        self.assertIn('gh api "repos/$GITHUB_REPOSITORY/environments/instagram-autopublish"', release_job)
+        self.assertNotIn("concurrency:", publisher_workflow.split("jobs:", 1)[0])
+        release_wait = publisher_workflow.split("  wait-for-pages:", 1)[1]
+        self.assertNotIn("concurrency:", release_wait)
+        approval_job = publisher_workflow.split("  release-approval:", 1)[1].split("  release:", 1)[0]
+        self.assertIn("environment: instagram-autopublish", approval_job)
+        self.assertNotIn("concurrency:", approval_job)
+        self.assertIn("required reviewers", (release.ROOT / "docs/instagram-release-phase3.md").read_text(encoding="utf-8"))
+
         deployment = (release.ROOT / ".github/workflows/deploy.yml").read_text(encoding="utf-8")
+        self.assertIn("request_id:", deployment)
+        self.assertIn("run-name: Sushiro Pages", deployment)
+        self.assertIn("EXPECTED: ${{ inputs.expected_sha || github.sha }}", deployment)
+        self.assertIn("record-pages-result", deployment)
+        self.assertIn("pages-deployment-", deployment)
         self.assertGreaterEqual(deployment.count("git ls-remote origin refs/heads/master"), 2)
         self.assertIn("verify-pages --url", deployment)
-        publisher_workflow = (release.ROOT / ".github/workflows/instagram-autopublish.yml").read_text(encoding="utf-8")
+        self.assertIn("queue: max", deployment)
+
         revalidation_job = publisher_workflow.split("  revalidate-active-promotions:", 1)[1].split("  review-candidate-queue:", 1)[0]
         self.assertIn("contents: read", revalidation_job)
         self.assertIn("instagram_release.py revalidate", revalidation_job)
@@ -462,12 +685,15 @@ class ReleaseTests(unittest.TestCase):
             self.assertIn("if: github.ref == 'refs/heads/master'", text)
         read_only = (release.ROOT / ".github/workflows/instagram-readonly-source-check.yml").read_text(encoding="utf-8")
         self.assertIn("contents: read", read_only)
+        self.assertIn("pull_request:", read_only)
+        self.assertIn("github.event.pull_request.base.sha", read_only)
+        self.assertIn("include-hidden-files: true", read_only)
         self.assertNotIn("contents: write", read_only)
         self.assertNotIn("secrets.", read_only)
-        for path in (".github/workflows/update-menu.yml", ".github/workflows/instagram-autopublish.yml"):
+        for path in (".github/workflows/instagram-autopublish.yml",):
             text = (release.ROOT / path).read_text(encoding="utf-8")
             self.assertIn("SUSHIRO_RELEASE_CONTROLS_TOKEN", text)
-        for path in (".github/workflows/detect-instagram-menu.yml",
+        for path in (".github/workflows/update-menu.yml", ".github/workflows/detect-instagram-menu.yml",
                      ".github/workflows/review-local-instagram.yml",
                      ".github/workflows/instagram-readonly-source-check.yml"):
             text = (release.ROOT / path).read_text(encoding="utf-8")

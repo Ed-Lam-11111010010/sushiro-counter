@@ -1,6 +1,10 @@
 name: Read-only Instagram source verification
 
 on:
+  pull_request:
+    branches: [master]
+    paths:
+      - ".github/workflows/instagram-readonly-source-check.yml"
   workflow_dispatch:
     inputs:
       expected_sha:
@@ -13,21 +17,27 @@ permissions:
 
 jobs:
   public-source-check:
-    if: github.ref == 'refs/heads/master' || github.ref == 'refs/heads/experiment/instagram-auto-publish-plan-b'
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Check out only the requested revision
+      - name: Check out trusted base code for PR probes, or the dispatched revision
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.sha }}
           persist-credentials: false
-      - name: Pin and check public-source scanner
+      - name: Pin the dispatched revision
+        if: github.event_name == 'workflow_dispatch'
         env:
           EXPECTED_SHA: ${{ inputs.expected_sha }}
         run: |
           [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
           [[ "$EXPECTED_SHA" == "$GITHUB_SHA" ]]
+      - name: Confirm PR probes execute master scanner code
+        if: github.event_name == 'pull_request'
+        env:
+          TRUSTED_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: test "$TRUSTED_BASE_SHA" = "$(git rev-parse HEAD)"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.x"
@@ -58,4 +68,5 @@ jobs:
         with:
           name: instagram-public-source-readonly-${{ github.run_id }}
           path: .cache/instagram-readonly
+          include-hidden-files: true
           if-no-files-found: warn

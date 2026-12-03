@@ -2,6 +2,8 @@ import copy
 import hashlib
 import html
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from datetime import date, datetime
@@ -62,6 +64,17 @@ def read_base_inputs():
     return policy, promotions, menu
 
 
+def production_policy_fixture(enabled: bool) -> dict:
+    """Use explicit gate values so tests do not encode today's production switch state."""
+    result = copy.deepcopy(read_base_inputs()[0])
+    result.update({
+        "productionEnabled": enabled,
+        "killSwitch": not enabled,
+        "approvedPolicyVersion": result["policyVersion"] if enabled else None,
+    })
+    return result
+
+
 def evaluate(document, *, policy=None, promotions=None, menu=None, page=None, ocr=None, image_fetcher=None, as_of=AS_OF):
     base_policy, base_promotions, base_menu = read_base_inputs()
     return autopublish.evaluate_candidates(
@@ -77,19 +90,27 @@ def evaluate(document, *, policy=None, promotions=None, menu=None, page=None, oc
 
 
 class InstagramAutoPublishTests(unittest.TestCase):
-    def test_policy_defaults_to_dry_run_and_requires_independent_gates(self):
-        policy, _, _ = read_base_inputs()
-        self.assertFalse(policy["productionEnabled"])
-        self.assertTrue(policy["killSwitch"])
-        self.assertTrue(autopublish.production_gate_reasons(policy, {}))
-        opened = copy.deepcopy(policy)
-        opened.update({"productionEnabled": True, "killSwitch": False, "approvedPolicyVersion": opened["policyVersion"]})
+    def test_production_gate_fixtures_cover_enabled_and_disabled_state(self):
+        disabled = production_policy_fixture(False)
+        self.assertTrue(autopublish.production_gate_reasons(disabled, {}))
+        opened = production_policy_fixture(True)
         environment = {
             "SUSHIRO_INSTAGRAM_AUTOPUBLISH_ENABLED": "true",
             "SUSHIRO_INSTAGRAM_AUTOPUBLISH_KILL_SWITCH": "false",
             "SUSHIRO_INSTAGRAM_AUTOPUBLISH_APPROVED_POLICY_VERSION": opened["policyVersion"],
         }
         self.assertEqual(autopublish.production_gate_reasons(opened, environment), [])
+
+    def test_enabled_policy_fixture_passes_required_input_validation(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "enabled-policy.json"
+            path.write_text(json.dumps(production_policy_fixture(True)), encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, str(ROOT / "scripts/instagram_autopublish.py"),
+                 "--check", "--policy", str(path)], capture_output=True, text=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("inputs validated", result.stdout)
 
     def test_official_hk_dollar_marker_can_be_previewed_with_real_post_evidence(self):
         caption = CAPTION.replace("HK$22", "$22")

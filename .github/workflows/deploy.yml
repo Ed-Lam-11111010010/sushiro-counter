@@ -1,4 +1,5 @@
 name: Deploy to GitHub Pages
+run-name: Sushiro Pages ${{ inputs.expected_sha || github.sha }} ${{ inputs.request_id || github.run_id }}
 
 on:
   push:
@@ -6,7 +7,11 @@ on:
   workflow_dispatch:
     inputs:
       expected_sha:
-        description: Optional exact master revision required for this deployment
+        description: Exact master revision required for this deployment
+        type: string
+        required: true
+      request_id:
+        description: Unique publisher request identifier
         type: string
         required: false
 
@@ -26,42 +31,77 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - name: Require requested revision
+      - name: Require exact requested revision
         env:
-          EXPECTED: ${{ inputs.expected_sha }}
+          EXPECTED: ${{ inputs.expected_sha || github.sha }}
         run: |
-          [[ -z "$EXPECTED" || "$EXPECTED" == "$GITHUB_SHA" ]]
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then [[ -n "$EXPECTED" ]]; fi
+          [[ "$EXPECTED" == "$GITHUB_SHA" ]]
+          [[ "$GITHUB_EVENT_NAME" != workflow_dispatch || -n "$EXPECTED" ]]
+
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
       - uses: actions/configure-pages@v5
+
       - name: Build exact revision and asset manifest
         run: python scripts/instagram_release.py write-pages-manifest --root . --revision "$GITHUB_SHA"
+
       - uses: actions/upload-pages-artifact@v3
         with:
           path: '.'
+
       - name: Reject a stale deployment after artifact preparation
         run: test "$(git ls-remote origin refs/heads/master | cut -f1)" = "$GITHUB_SHA"
+
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
       - name: Verify the served menu, promotions, app and revision
+        id: readback
         env:
           PAGE_URL: ${{ steps.deployment.outputs.page_url }}
           EXPECTED_SHA: ${{ github.sha }}
         run: |
           mkdir -p .cache
           for attempt in $(seq 1 12); do
-            if python scripts/instagram_release.py verify-pages --url "$PAGE_URL" --revision "$EXPECTED_SHA" --root . > .cache/pages-readback.log 2>&1; then
-              cat .cache/pages-readback.log
+            if python scripts/instagram_release.py verify-pages --url "$PAGE_URL" --revision "$EXPECTED_SHA" --root . > .cache/pages-readback.json 2> .cache/pages-readback-error.log; then
+              cat .cache/pages-readback.json
               test "$(git ls-remote origin refs/heads/master | cut -f1)" = "$EXPECTED_SHA"
               exit 0
             fi
             sleep 5
           done
-          cat .cache/pages-readback.log
+          cat .cache/pages-readback-error.log
           echo "::error::The served Pages revision or menu assets did not match the deployed commit."
           exit 1
+
+      - name: Record deployment result even when upload or readback fails
+        if: always()
+        env:
+          REQUEST_ID: ${{ inputs.request_id || format('push-{0}', github.run_id) }}
+          DEPLOYMENT_OUTCOME: ${{ steps.deployment.outcome }}
+          VERIFY_OUTCOME: ${{ steps.readback.outcome }}
+        run: >-
+          python scripts/instagram_release.py record-pages-result
+          --revision "$GITHUB_SHA"
+          --request-id "$REQUEST_ID"
+          --deployment-outcome "$DEPLOYMENT_OUTCOME"
+          --verify-outcome "$VERIFY_OUTCOME"
+          --readback .cache/pages-readback.json
+          --output pages-deployment-result/deployment-result.json
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pages-deployment-${{ inputs.request_id || format('push-{0}', github.run_id) }}
+          path: pages-deployment-result/deployment-result.json
+          if-no-files-found: error

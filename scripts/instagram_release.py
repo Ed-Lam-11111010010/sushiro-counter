@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import copy
 import hashlib
 import html
@@ -9,6 +10,7 @@ import json
 import os
 import re
 import subprocess
+import time as time_module
 from datetime import date, datetime, time
 from pathlib import Path
 from typing import Callable
@@ -62,9 +64,14 @@ def render_menu(previous: dict, promotions: dict, today: date) -> dict:
     return result
 
 
-def check_destination(destination: Path) -> None:
+def check_destination(
+    destination: Path,
+    root: Path = ROOT,
+    allowed_directories: tuple[str, ...] = (".cache",),
+) -> None:
     target = destination.resolve()
-    if target == ROOT or (ROOT in target.parents and target.relative_to(ROOT).parts[0] != ".cache"):
+    checkout = root.resolve()
+    if target == checkout or (checkout in target.parents and target.relative_to(checkout).parts[0] not in allowed_directories):
         raise ValueError("Release output must be outside the tracked checkout or inside .cache")
 
 
@@ -272,6 +279,207 @@ def verify_pages_deployment(
     return {"revision": manifest["revision"], "sha256": served, "verifiedUrl": base}
 
 
+def pages_run_name(revision: str, request_id: str) -> str:
+    if not re.fullmatch(r"[0-9a-f]{40}", revision) or not re.fullmatch(r"[A-Za-z0-9._-]{1,100}", request_id):
+        raise ValueError("Pages dispatch requires an exact revision and safe request ID")
+    return f"Sushiro Pages {revision} {request_id}"
+
+
+def select_pages_deployment_run(runs: dict | list, revision: str, request_id: str) -> dict | None:
+    """Select only the workflow_dispatch run created for this exact merged revision."""
+    expected_name = pages_run_name(revision, request_id)
+    pages = runs.get("workflow_runs", []) if isinstance(runs, dict) else runs
+    rows = [row for page in pages for row in (page if isinstance(page, list) else [page])]
+    matches = [row for row in rows if isinstance(row, dict)
+               and row.get("event") == "workflow_dispatch"
+               and row.get("head_branch") == "master"
+               and row.get("head_sha") == revision
+               and row.get("display_title") == expected_name
+               and isinstance(row.get("id"), int)]
+    return max(matches, key=lambda row: (str(row.get("created_at", "")), row["id"])) if matches else None
+
+
+def verify_deployment_result(result: dict, revision: str, request_id: str) -> dict:
+    """Validate a persisted receipt from the separately dispatched Pages workflow."""
+    if result.get("schemaVersion") != 1 or result.get("requestId") != request_id:
+        raise RuntimeError("Pages deployment receipt does not match the request")
+    if result.get("expectedRevision") != revision:
+        raise RuntimeError("Pages deployment receipt has a different expected revision")
+    if result.get("status") != "verified":
+        raise RuntimeError(f"Pages deployment did not verify: {result.get('status', 'missing status')}")
+    readback = result.get("readback")
+    if not isinstance(readback, dict) or readback.get("revision") != revision:
+        raise RuntimeError("Pages readback is missing the requested revision")
+    hashes = readback.get("sha256")
+    if not isinstance(hashes, dict) or set(hashes) != set(PAGES_ASSETS):
+        raise RuntimeError("Pages readback does not cover all expected assets")
+    if any(not re.fullmatch(r"[0-9a-f]{64}", str(value)) for value in hashes.values()):
+        raise RuntimeError("Pages readback contains an invalid asset hash")
+    if urlparse(str(readback.get("verifiedUrl", ""))).scheme != "https":
+        raise RuntimeError("Pages readback URL is not HTTPS")
+    if result.get("deploymentConclusion") != "success":
+        raise RuntimeError("Pages workflow did not complete successfully")
+    return result
+
+
+def deployment_result_document(
+    revision: str,
+    request_id: str,
+    deployment_outcome: str,
+    verify_outcome: str,
+    readback: dict | None,
+    error: str | None = None,
+) -> dict:
+    verified = deployment_outcome == "success" and verify_outcome == "success" and isinstance(readback, dict)
+    result = {
+        "schemaVersion": 1,
+        "requestId": request_id,
+        "expectedRevision": revision,
+        "status": "verified" if verified else "failed",
+        "deploymentConclusion": "success" if verified else "failure",
+        "readback": readback if verified else None,
+    }
+    if not verified:
+        result["error"] = (error or f"deployment={deployment_outcome}; readback={verify_outcome}")[:2000]
+    return result
+
+
+def wait_for_pages_deployment(
+    repository: str,
+    revision: str,
+    request_id: str,
+    output: Path,
+    *,
+    attempts: int = 90,
+    interval_seconds: int = 10,
+    runner: Callable = subprocess.run,
+    sleeper: Callable = time_module.sleep,
+) -> dict:
+    """Wait outside the publish lock for the exact Pages run and verify its artifact."""
+    check_destination(output, allowed_directories=(".cache", "pages-wait"))
+    output.mkdir(parents=True, exist_ok=True)
+    name = pages_run_name(revision, request_id)
+
+    def command(args: list[str]):
+        return runner(args, cwd=ROOT, capture_output=True, text=True, check=True)
+
+    try:
+        run = None
+        details = None
+        for attempt in range(attempts):
+            payload = command([
+                "gh", "api", "--paginate", "--slurp",
+                f"repos/{repository}/actions/workflows/deploy.yml/runs?event=workflow_dispatch&branch=master&per_page=100",
+            ]).stdout
+            run = select_pages_deployment_run(json.loads(payload), revision, request_id)
+            if run:
+                details = json.loads(command(["gh", "api", f"repos/{repository}/actions/runs/{run['id']}"]).stdout)
+                if details.get("status") == "completed":
+                    break
+            if attempt + 1 < attempts:
+                sleeper(interval_seconds)
+        if not run or not details or details.get("status") != "completed":
+            raise TimeoutError("Timed out waiting for the exact Pages workflow_dispatch run")
+
+        artifact_dir = output / "deployment-artifact"
+        artifact_dir.mkdir(parents=True, exist_ok=True)
+        command(["gh", "run", "download", str(run["id"]), "--repo", repository,
+                 "--name", f"pages-deployment-{request_id}", "--dir", str(artifact_dir)])
+        receipt_path = artifact_dir / "deployment-result.json"
+        receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+        try:
+            verify_deployment_result(receipt, revision, request_id)
+            if details.get("conclusion") != "success":
+                raise RuntimeError(f"Pages workflow conclusion was {details.get('conclusion')}")
+            final = {
+                "schemaVersion": 1, "status": "verified", "requestId": request_id,
+                "expectedRevision": revision, "workflowRunId": run["id"],
+                "workflowUrl": run.get("html_url"), "deploymentResult": receipt,
+            }
+        except (RuntimeError, ValueError) as exc:
+            final = {
+                "schemaVersion": 1, "status": "failed", "requestId": request_id,
+                "expectedRevision": revision, "workflowRunId": run["id"],
+                "workflowUrl": run.get("html_url"), "error": str(exc),
+                "deploymentResult": receipt,
+            }
+            policy.write_json(output / "pages-verification.json", final)
+            raise RuntimeError(str(exc)) from exc
+        policy.write_json(output / "pages-verification.json", final)
+        return final
+    except Exception as exc:
+        if not (output / "pages-verification.json").exists():
+            policy.write_json(output / "pages-verification.json", {
+                "schemaVersion": 1, "status": "failed", "requestId": request_id,
+                "expectedRevision": revision, "error": str(exc)[:2000],
+            })
+        raise
+
+
+def ephemeral_git_push_environment(token: str, base: dict[str, str] | None = None) -> dict[str, str]:
+    """Return one-command git authentication without writing credentials to checkout config."""
+    if not token.strip():
+        raise ValueError("A job-scoped GitHub token is required to push the generated branch")
+    result = dict(os.environ if base is None else base)
+    for key in tuple(result):
+        if key == "GH_TOKEN" or key == "GIT_CONFIG_COUNT" or key.startswith("GIT_CONFIG_KEY_") or key.startswith("GIT_CONFIG_VALUE_"):
+            result.pop(key, None)
+    authorization = base64.b64encode(f"x-access-token:{token}".encode("utf-8")).decode("ascii")
+    result.update({
+        "GIT_CONFIG_COUNT": "1",
+        "GIT_CONFIG_KEY_0": "http.https://github.com/.extraheader",
+        "GIT_CONFIG_VALUE_0": f"AUTHORIZATION: basic {authorization}",
+    })
+    return result
+
+
+def create_release_proposal(
+    bundle: Path,
+    branch: str,
+    token: str,
+    *,
+    root: Path = ROOT,
+    runner: Callable = subprocess.run,
+    base_environment: dict[str, str] | None = None,
+) -> dict:
+    """Create the generated-data PR using a narrowly scoped ephemeral token."""
+    if not re.fullmatch(r"automation/instagram-release-[A-Za-z0-9._-]{1,100}", branch):
+        raise ValueError("Generated Instagram proposal branch name is invalid")
+    check_destination(bundle, root)
+    verify_bundle(bundle)
+    root.mkdir(parents=True, exist_ok=True)
+    for path in ARTIFACTS:
+        target = root / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes((bundle / path).read_bytes())
+
+    base_env = dict(os.environ if base_environment is None else base_environment)
+    local_git_env = {key: value for key, value in base_env.items()
+                     if key != "GH_TOKEN" and key != "GIT_CONFIG_COUNT"
+                     and not key.startswith("GIT_CONFIG_KEY_") and not key.startswith("GIT_CONFIG_VALUE_")}
+    gh_env = {**local_git_env, "GH_TOKEN": token}
+
+    def run(args: list[str], env: dict[str, str]):
+        return runner(args, cwd=root, env=env, capture_output=True, text=True, check=True)
+
+    run(["git", "diff", "--check"], local_git_env)
+    run(["git", "add", "--", *ARTIFACTS], local_git_env)
+    run(["git", "switch", "-c", branch], local_git_env)
+    run(["git", "-c", "user.name=Sushiro release", "-c", "user.email=sushiro-release@users.noreply.github.com",
+         "commit", "-m", "chore: apply audited Instagram menu release"], local_git_env)
+    head = run(["git", "rev-parse", "HEAD"], local_git_env).stdout.strip()
+    if not re.fullmatch(r"[0-9a-f]{40}", head):
+        raise RuntimeError("Generated Instagram proposal did not produce a full commit revision")
+    run(["git", "push", "origin", f"HEAD:refs/heads/{branch}"], ephemeral_git_push_environment(token, base_env))
+    run(["gh", "pr", "create", "--base", "master", "--head", branch,
+         "--title", "chore: apply audited Instagram menu release",
+         "--body", "Generated from public evidence re-fetched by trusted code; existing IDs and prices are preserved."], gh_env)
+    details = json.loads(run(["gh", "pr", "view", branch, "--json", "number,url,headRefOid"], gh_env).stdout)
+    if details.get("headRefOid") != head or not isinstance(details.get("number"), int):
+        raise RuntimeError("Generated Instagram proposal PR does not point to the pushed commit")
+    return {"number": details["number"], "url": details.get("url"), "headSha": head, "branch": branch}
+
+
 def prepare_rollback(destination: Path, base_head: str, *, current_bundle: Path = ROOT) -> None:
     """Restore only the last release, refusing to overwrite newer official edits."""
     check_destination(destination)
@@ -299,7 +507,8 @@ def prepare_rollback(destination: Path, base_head: str, *, current_bundle: Path 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("fixture", "live-preview", "release", "revalidate", "rollback",
-                                         "check-controls", "write-pages-manifest", "verify-pages"))
+                                         "check-controls", "write-pages-manifest", "verify-pages",
+                                         "wait-pages", "record-pages-result", "propose"))
     parser.add_argument("--input", type=Path)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--candidate-head", default="")
@@ -310,9 +519,39 @@ def main() -> None:
     parser.add_argument("--branch-policies", type=Path)
     parser.add_argument("--branch-only", action="store_true")
     parser.add_argument("--root", type=Path, default=ROOT)
+    parser.add_argument("--policy", type=Path, default=policy.POLICY_PATH)
     parser.add_argument("--url")
     parser.add_argument("--revision")
+    parser.add_argument("--request-id")
+    parser.add_argument("--repository")
+    parser.add_argument("--deployment-outcome")
+    parser.add_argument("--verify-outcome")
+    parser.add_argument("--readback", type=Path)
+    parser.add_argument("--bundle", type=Path)
+    parser.add_argument("--branch")
     args = parser.parse_args()
+    if args.mode == "wait-pages":
+        if not args.repository or not args.revision or not args.request_id or args.output is None:
+            parser.error("wait-pages requires --repository, --revision, --request-id, and --output")
+        print(json.dumps(wait_for_pages_deployment(args.repository, args.revision, args.request_id, args.output)))
+        return
+    if args.mode == "record-pages-result":
+        if not args.revision or not args.request_id or not args.deployment_outcome or not args.verify_outcome or args.output is None:
+            parser.error("record-pages-result requires revision, request, outcomes, and output")
+        readback = json.loads(args.readback.read_text(encoding="utf-8")) if args.readback and args.readback.exists() else None
+        result = deployment_result_document(args.revision, args.request_id, args.deployment_outcome,
+                                           args.verify_outcome, readback)
+        policy.write_json(args.output, result)
+        print(json.dumps(result))
+        if result["status"] != "verified":
+            raise SystemExit(1)
+        return
+    if args.mode == "propose":
+        if args.bundle is None or not args.branch:
+            parser.error("propose requires --bundle and --branch")
+        token = os.environ.get("GH_TOKEN", "")
+        print(json.dumps(create_release_proposal(args.bundle, args.branch, token, root=args.root)))
+        return
     if args.mode == "check-controls":
         def read_control(path: Path | None):
             return json.loads(path.read_text(encoding="utf-8")) if path else None
@@ -340,7 +579,7 @@ def main() -> None:
     if args.output is None:
         parser.error(f"{args.mode} requires --output")
     check_destination(args.output)
-    config = policy.read_json(policy.POLICY_PATH)
+    config = policy.read_json(args.policy)
     current = policy.read_json(policy.PROMOTIONS_PATH)
     now = datetime.now(detector.HONG_KONG_TZ)
     if args.mode in {"release", "rollback"}:

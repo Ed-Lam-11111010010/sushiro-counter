@@ -30,12 +30,39 @@ written to the production menu or merged to `master` by this work.
 
 ## Concurrent releases and deployment checks
 
-The official updater, Instagram publisher, and Pages deployment share the
-`sushiro-menu-publish` Actions concurrency group with `queue: max`; this queues up
-to 100 runs instead of replacing an already-pending update. Both merge paths check
-that `master` still matches the validated base and use an exact PR head SHA. The
-official updater and candidate detector only execute on `master`; deployment is
-also restricted to `master`.
+The official updater and Instagram publisher hold the
+`sushiro-menu-publish` lock only while merging and dispatching Pages. The Pages
+workflow uses the same group. Each merge dispatches `deploy.yml` with the exact
+merge revision and a unique request ID; a separate job waits after the merge job
+ends and releases its lock. The deployment workflow saves a readback receipt as an
+Actions artifact, and the waiter selects that run by revision and request ID, then
+checks the persisted receipt independently. A stale master revision cannot deploy.
+The shared group uses `queue: max`, retaining queued updates instead of replacing
+the pending run.
+
+The lock coordinates these workflows, but it cannot serialize a direct
+administrator merge. Before enabling Instagram publication, configure strict
+`master` checks and disable administrator bypass so GitHub itself rejects a PR
+whose base moves between the final check and merge. Those protections are absent
+today. The official updater stays on its existing schedule and checks the exact
+base and candidate head immediately before merge; missing repository protection
+remains an administrator prerequisite for race-free merges.
+
+The existing official-site updater remains enabled on its daily 06:00 HKT schedule.
+It does not depend on the new Instagram release credential or environment. It keeps
+its automatic official-menu merge behavior, with exact-head Ubuntu/Windows checks,
+then explicitly dispatches Pages for the merged SHA. This prevents Instagram
+administrator prerequisites from disabling existing official menu updates.
+
+Instagram publication is supervised when the `instagram-autopublish` environment
+has required reviewers: every scheduled or manually enabled run pauses at its
+approval job before acquiring the publication lock. Because approval is requested
+before candidate planning, a protected configuration would ask for approval on
+each daily run even when no item qualifies. That is supervised operation, not
+unattended publication. Unattended operation would require a separate administrator
+decision to remove reviewer approval and accept that control tradeoff. The actual
+repository does not currently have this environment, so no reviewer rule is
+configured.
 
 The daily publisher workflow also runs a separate, contents-read-only lifecycle
 revalidation job. It records unchanged evidence, changed evidence, unavailable
@@ -49,16 +76,21 @@ checks that `master` is still at the expected commit before upload and after rea
 back the served manifest and all three assets. The staging rollback test keeps the
 previous bundle when health/readback fails and restores only the prior audited revision.
 
-The release workflow uses an ephemeral `GITHUB_TOKEN`, scoped in that job to
-`contents: write`, `pull-requests: write`, and `actions: write`; the read-only source
-check has only `contents: read` and no repository secret. GitHub's
+The Instagram publisher uses an ephemeral `GITHUB_TOKEN`, scoped in its release job
+to `contents: write`, `pull-requests: write`, and `actions: write`. Generated branch
+push authentication is supplied only to that `git push` process and is not written
+to the checkout's Git config. The official menu updater retains its pre-existing
+repository-scoped token behavior and does not need the new release-controls secret.
+The read-only source check has only `contents: read` and no repository secret. GitHub's
 [`GITHUB_TOKEN` permissions](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#permissions)
-do not include Administration, so trusted updater and publisher preflights also require
-`SUSHIRO_RELEASE_CONTROLS_TOKEN`, a separate repository-scoped credential with only
-Administration read access. It cannot write menu data or merge PRs and is referenced
-only by the master-only updater/publisher jobs, never by candidate workflows. This
-credential is not configured in the repository today; those jobs stop before any
-menu write or merge until it is.
+do not include Administration, so the Instagram publisher preflight requires
+`SUSHIRO_RELEASE_CONTROLS_TOKEN`, a fine-grained token restricted to this repository
+with only `Administration: read`. The job's ephemeral `GITHUB_TOKEN` supplies the
+separate `Actions: read` permission needed to inspect environment rules. The stored
+token cannot write menu data, merge PRs, or deploy, and is referenced only by the
+master-only publisher, never by candidate workflows. This credential is not
+configured today, so Instagram publication remains blocked while official menu
+synchronization continues.
 
 ## Real read-only source check and current blockers
 
@@ -71,14 +103,14 @@ explicit source, price, date, branch, and availability evidence. The data remain
 under ignored `.cache/phase3`; tracked `menu.json` and `data/promotions.json` were not
 changed.
 
-The current experimental checkout cannot run its new read-only workflow on GitHub
-until that workflow exists on the default branch: GitHub only accepts
-[`workflow_dispatch`](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_dispatch)
-for a workflow file present on the default branch. Merging to
-`master` to unlock that check is outside this review. Until then, the safe runner is
-the local Windows scanner in read-only mode, writing only local state, candidate,
-and report files. Any later candidate submission must use the separate review-only
-bridge, never a release credential.
+GitHub will not dispatch a workflow that exists only on the experimental branch;
+`workflow_dispatch` requires the workflow file on the default branch. A separate
+minimal workflow PR is therefore used for a `pull_request` read-only probe. That
+workflow checks out the trusted `master` scanner and has only `contents: read`; it
+does not need to merge the full publisher implementation. Until its hosted run
+completes, the proven alternative is the local Windows scanner in read-only mode,
+writing only local state, candidate, and report files. Candidate submission uses
+the review-only bridge, never a production release credential.
 
 Repository settings were read directly from GitHub on 2026-12-03:
 
