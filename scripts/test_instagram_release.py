@@ -83,6 +83,64 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual({item["name"]: item["id"] for item in current["items"]}, expected_ids)
         self.assertEqual({item["name"]: item["price"] for item in current["items"]}, expected_prices)
 
+    def test_unattended_mode_only_appends_fresh_evidence_to_existing_winter_campaign(self):
+        candidates, pages = release.fixture_document()
+        promotions = policy.read_json(policy.PROMOTIONS_PATH)
+        menu = policy.read_json(policy.MENU_PATH)
+        [campaign] = [row for row in promotions["promotions"] if row["id"].startswith("instagram-campaign-ea41")]
+        category = campaign["category"]
+        removed = campaign["items"].pop()
+        menu["categories"][category] = [row for row in menu["categories"][category] if row["id"] != removed["id"]]
+        result = policy.evaluate_candidates(candidates, promotions, menu, self.config, as_of=NOW,
+                                            instagram_fetcher=pages.__getitem__)
+        self.assertEqual(policy.unattended_addition_reasons(result, promotions), [])
+        next_campaign = next(row for row in result["nextPromotions"]["promotions"] if row["id"] == campaign["id"])
+        self.assertEqual(len(next_campaign["items"]), 10)
+        added_id = next(item["id"] for item in next_campaign["items"]
+                        if item["id"] not in {row["id"] for row in campaign["items"]})
+
+        partial_candidates = copy.deepcopy(candidates)
+        partial_candidates.update({"discoveryComplete": False, "postDiscoveryStatus": "partial"})
+        partial = policy.evaluate_candidates(partial_candidates, promotions, menu, self.config, as_of=NOW,
+                                             instagram_fetcher=pages.__getitem__)
+        self.assertEqual(policy.unattended_addition_reasons(partial, promotions), [])
+        self.assertFalse(partial["preview"]["sourceReport"]["discoveryComplete"])
+
+        repeated_menu = release.render_menu(menu, result["nextPromotions"], NOW.date())
+        repeated = policy.evaluate_candidates(candidates, result["nextPromotions"], repeated_menu, self.config,
+                                              as_of=NOW, instagram_fetcher=pages.__getitem__)
+        self.assertFalse(repeated["diff"]["wouldChangePromotions"])
+        self.assertEqual(policy.unattended_addition_reasons(repeated, result["nextPromotions"]), [])
+
+        new_campaign = self.calculate()
+        self.assertIn("unattended_new_or_withdrawn_promotion",
+                      policy.unattended_addition_reasons(new_campaign, self.promotions))
+        for field, value, expected_reason in (
+            ("branchScope", "restricted", "unattended_branch_or_date_evidence_uncertain"),
+            ("priceEvidenceSource", "ocr", "unattended_price_evidence_ambiguous_or_ocr"),
+        ):
+            altered = copy.deepcopy(result)
+            eligible = next(row for row in altered["preview"]["decisions"]
+                            if row.get("verifiedItemId") == added_id and row.get("decision") == "eligible")
+            eligible[field] = value
+            self.assertIn(expected_reason, policy.unattended_addition_reasons(altered, promotions))
+        price_change = copy.deepcopy(result)
+        old_campaign = next(row for row in price_change["nextPromotions"]["promotions"] if row["id"] == campaign["id"])
+        old_campaign["items"][0]["price"] += 1
+        self.assertIn("unattended_existing_item_changed_or_removed",
+                      policy.unattended_addition_reasons(price_change, promotions))
+
+    def test_future_promotion_stays_out_of_rendered_menu_until_its_start_date(self):
+        promotions = policy.read_json(policy.PROMOTIONS_PATH)
+        menu = policy.read_json(policy.MENU_PATH)
+        [campaign] = [row for row in promotions["promotions"] if row["id"].startswith("instagram-campaign-ea41")]
+        campaign["startDate"] = "2026-12-05"
+        menu["categories"].pop(campaign["category"], None)
+        before = release.render_menu(menu, promotions, date(2026, 12, 4))
+        self.assertNotIn(campaign["category"], before["categories"])
+        on_start = release.render_menu(before, promotions, date(2026, 12, 5))
+        self.assertEqual(len(on_start["categories"][campaign["category"]]), 10)
+
     def test_wrong_price_changed_source_and_branches_cannot_pass(self):
         self.document["posts"][0]["items"][0]["priceText"] = "$340"
         result = self.calculate()
@@ -334,7 +392,7 @@ class ReleaseTests(unittest.TestCase):
                     if command[:3] == ["gh", "api", "--paginate"]:
                         stdout = json.dumps({"workflow_runs": [row]})
                     elif command[:3] == ["gh", "api", "repos/example/repo/actions/runs/8"]:
-                        stdout = json.dumps({"status": "completed", "conclusion": conclusion})
+                        stdout = json.dumps({"status": "completed", "conclusion": conclusion, "run_attempt": 2})
                     elif command[:3] == ["gh", "run", "download"]:
                         directory = Path(command[command.index("--dir") + 1])
                         directory.mkdir(parents=True, exist_ok=True)
@@ -367,7 +425,9 @@ class ReleaseTests(unittest.TestCase):
                 return calls
 
         success_calls = run_waiter()
-        self.assertTrue(any(command[:3] == ["gh", "run", "download"] for command, _ in success_calls))
+        downloads = [command for command, _ in success_calls if command[:3] == ["gh", "run", "download"]]
+        self.assertEqual(downloads[0][downloads[0].index("--name") + 1], "pages-deployment-8-2")
+        self.assertNotEqual(release.pages_result_artifact_name(8, 1), release.pages_result_artifact_name(8, 2))
         run_waiter(conclusion="failure", status="failed")
 
         for path in (".github/workflows/update-menu.yml", ".github/workflows/instagram-autopublish.yml"):
@@ -669,6 +729,11 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn("instagram_release_environment_requires_reviewer",
                       release.release_control_findings(protection, no_reviewers,
                                                         {"branch_policies": [{"name": "master"}]}))
+        self.assertEqual(release.release_control_findings(
+            protection, no_reviewers, {"branch_policies": [{"name": "master"}]}, mode="unattended"), [])
+        self.assertIn("instagram_unattended_environment_has_reviewers",
+                      release.release_control_findings(
+                          protection, environment, {"branch_policies": [{"name": "master"}]}, mode="unattended"))
         official = (release.ROOT / ".github/workflows/update-menu.yml").read_text(encoding="utf-8")
         self.assertIn("group: sushiro-menu-publish", official)
         self.assertIn("queue: max", official)
@@ -693,12 +758,16 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn("CONTROL_TOKEN: ${{ secrets.SUSHIRO_RELEASE_CONTROLS_TOKEN }}", release_job)
         self.assertIn("GH_TOKEN: ${{ github.token }}", release_job)
         self.assertIn('GH_TOKEN="$CONTROL_TOKEN" gh api "repos/$GITHUB_REPOSITORY/branches/master/protection"', release_job)
-        self.assertIn('gh api "repos/$GITHUB_REPOSITORY/environments/instagram-autopublish"', release_job)
+        self.assertIn('gh api "repos/$GITHUB_REPOSITORY/environments/$ENVIRONMENT"', release_job)
         self.assertNotIn("concurrency:", publisher_workflow.split("jobs:", 1)[0])
         release_wait = publisher_workflow.split("  wait-for-pages:", 1)[1]
         self.assertNotIn("concurrency:", release_wait)
         approval_job = publisher_workflow.split("  release-approval:", 1)[1].split("  release:", 1)[0]
-        self.assertIn("environment: instagram-autopublish", approval_job)
+        self.assertIn("instagram-autopublish-unattended", approval_job)
+        self.assertIn("instagram-autopublish", approval_job)
+        self.assertIn("default: supervised", publisher_workflow)
+        self.assertIn("SUSHIRO_INSTAGRAM_UNATTENDED_ENABLED", release_job)
+        self.assertIn("--release-mode \"$RELEASE_MODE\"", release_job)
         self.assertNotIn("concurrency:", approval_job)
         self.assertIn("required reviewers", (release.ROOT / "docs/instagram-release-phase3.md").read_text(encoding="utf-8"))
 
@@ -708,6 +777,8 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn("EXPECTED: ${{ inputs.expected_sha || github.sha }}", deployment)
         self.assertIn("record-pages-result", deployment)
         self.assertIn("pages-deployment-", deployment)
+        self.assertIn("sushiro-pages-${{ github.run_id }}-${{ github.run_attempt }}", deployment)
+        self.assertIn("artifact_name: sushiro-pages-${{ github.run_id }}-${{ github.run_attempt }}", deployment)
         self.assertGreaterEqual(deployment.count("git ls-remote origin refs/heads/master"), 2)
         self.assertIn("verify-pages --url", deployment)
         self.assertIn("queue: max", deployment)
@@ -729,6 +800,16 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn("include-hidden-files: true", read_only)
         self.assertNotIn("contents: write", read_only)
         self.assertNotIn("secrets.", read_only)
+        candidate_review = (release.ROOT / ".github/workflows/review-local-instagram.yml").read_text(encoding="utf-8")
+        self.assertIn("pull_request_target:", candidate_review)
+        self.assertIn("types: [opened, synchronize, reopened, ready_for_review]", candidate_review)
+        self.assertIn("contents: read", candidate_review)
+        self.assertIn("cancel-in-progress: true", candidate_review)
+        self.assertIn("git show \"$CANDIDATE_HEAD:data/instagram_candidates.json\"", candidate_review)
+        self.assertNotIn("contents: write", candidate_review)
+        queue_job = publisher_workflow.split("  review-candidate-queue:", 1)[1].split("  release-approval:", 1)[0]
+        self.assertIn("sushiro-instagram-candidate-review-queue", queue_job)
+        self.assertIn("queue: max", queue_job)
         for path in (".github/workflows/instagram-autopublish.yml",):
             text = (release.ROOT / path).read_text(encoding="utf-8")
             self.assertIn("SUSHIRO_RELEASE_CONTROLS_TOKEN", text)

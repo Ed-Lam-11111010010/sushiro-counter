@@ -200,9 +200,13 @@ def release_control_findings(
     branch_protection: dict | None,
     environment: dict | None,
     deployment_branch_policies: list[dict] | None,
+    *,
+    mode: str = "supervised",
 ) -> list[str]:
     """Require actual GitHub protections before any production mutation."""
     findings = branch_protection_findings(branch_protection)
+    if mode not in {"supervised", "unattended"}:
+        findings.append("instagram_release_mode_invalid")
     if not isinstance(environment, dict):
         findings.append("instagram_release_environment_missing")
     else:
@@ -215,8 +219,12 @@ def release_control_findings(
             if isinstance(rule, dict) and rule.get("type") == "required_reviewers"
             for reviewer in rule.get("reviewers", [])
         ]
-        if not reviewers:
+        if mode == "supervised" and not reviewers:
             findings.append("instagram_release_environment_requires_reviewer")
+        if mode == "unattended" and reviewers:
+            findings.append("instagram_unattended_environment_has_reviewers")
+        if mode == "unattended" and environment.get("wait_timer", 0):
+            findings.append("instagram_unattended_environment_has_wait_timer")
         branch_policy = environment.get("deployment_branch_policy") or {}
         if branch_policy.get("protected_branches") is not True and branch_policy.get("custom_branch_policies") is not True:
             findings.append("instagram_release_environment_branch_restriction_missing")
@@ -283,6 +291,14 @@ def pages_run_name(revision: str, request_id: str) -> str:
     if not re.fullmatch(r"[0-9a-f]{40}", revision) or not re.fullmatch(r"[A-Za-z0-9._-]{1,100}", request_id):
         raise ValueError("Pages dispatch requires an exact revision and safe request ID")
     return f"Sushiro Pages {revision} {request_id}"
+
+
+def pages_result_artifact_name(run_id: int, run_attempt: int) -> str:
+    if isinstance(run_id, bool) or not isinstance(run_id, int) or run_id <= 0:
+        raise ValueError("Pages workflow run ID must be a positive integer")
+    if isinstance(run_attempt, bool) or not isinstance(run_attempt, int) or run_attempt <= 0:
+        raise ValueError("Pages workflow run attempt must be a positive integer")
+    return f"pages-deployment-{run_id}-{run_attempt}"
 
 
 def select_pages_deployment_run(runs: dict | list, revision: str, request_id: str) -> dict | None:
@@ -383,8 +399,9 @@ def wait_for_pages_deployment(
 
         artifact_dir = output / "deployment-artifact"
         artifact_dir.mkdir(parents=True, exist_ok=True)
+        artifact_name = pages_result_artifact_name(run["id"], details.get("run_attempt"))
         command(["gh", "run", "download", str(run["id"]), "--repo", repository,
-                 "--name", f"pages-deployment-{request_id}", "--dir", str(artifact_dir)])
+                 "--name", artifact_name, "--dir", str(artifact_dir)])
         receipt_path = artifact_dir / "deployment-result.json"
         receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
         try:
@@ -517,6 +534,7 @@ def main() -> None:
     parser.add_argument("--branch-protection", type=Path)
     parser.add_argument("--environment-json", type=Path)
     parser.add_argument("--branch-policies", type=Path)
+    parser.add_argument("--release-mode", choices=("supervised", "unattended"), default="supervised")
     parser.add_argument("--branch-only", action="store_true")
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--policy", type=Path, default=policy.POLICY_PATH)
@@ -560,7 +578,7 @@ def main() -> None:
         environment = read_control(args.environment_json)
         policies = read_control(args.branch_policies)
         findings = branch_protection_findings(branch) if args.branch_only else release_control_findings(
-            branch, environment, policies
+            branch, environment, policies, mode=args.release_mode
         )
         print(json.dumps({"ready": not findings, "findings": findings}))
         if findings:
@@ -587,7 +605,8 @@ def main() -> None:
             args.mode == "release" and (not args.input or not re.fullmatch(r"[0-9a-f]{40}", args.candidate_head))
         ):
             raise ValueError("Release requires live evidence and pinned candidate/base revisions")
-        if reasons := policy.production_gate_reasons(config):
+        release_mode = os.environ.get("SUSHIRO_INSTAGRAM_RELEASE_MODE", "supervised")
+        if reasons := policy.production_gate_reasons(config, mode=release_mode):
             raise PermissionError(", ".join(reasons))
     if args.mode == "rollback":
         prepare_rollback(args.output, args.base_head)
@@ -607,6 +626,13 @@ def main() -> None:
             now = datetime.combine(args.as_of, time.min, tzinfo=detector.HONG_KONG_TZ)
     result = policy.evaluate_candidates(candidates, current, policy.read_json(policy.MENU_PATH), config,
                                         as_of=now, instagram_fetcher=fetcher)
+    if args.mode == "release" and release_mode == "unattended":
+        unattended = config.get("unattended", {})
+        reasons = policy.unattended_addition_reasons(
+            result, current, maximum_items=int(unattended.get("maximumItemsPerRun", 0))
+        )
+        if reasons:
+            raise PermissionError(", ".join(reasons))
     write_bundle(args.output, result, as_of=now, source_head=args.candidate_head, base_head=args.base_head)
     verify_bundle(args.output)
     print(json.dumps(result["preview"]["summary"]))

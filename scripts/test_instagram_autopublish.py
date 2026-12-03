@@ -100,6 +100,18 @@ class InstagramAutoPublishTests(unittest.TestCase):
             "SUSHIRO_INSTAGRAM_AUTOPUBLISH_APPROVED_POLICY_VERSION": opened["policyVersion"],
         }
         self.assertEqual(autopublish.production_gate_reasons(opened, environment), [])
+        unattended = copy.deepcopy(opened)
+        unattended["unattended"].update({
+            "enabled": True,
+            "approvedPolicyVersion": unattended["unattended"]["policyVersion"],
+        })
+        environment.update({
+            "SUSHIRO_INSTAGRAM_UNATTENDED_ENABLED": "true",
+            "SUSHIRO_INSTAGRAM_UNATTENDED_APPROVED_POLICY_VERSION": unattended["unattended"]["policyVersion"],
+        })
+        self.assertEqual(autopublish.production_gate_reasons(unattended, environment, mode="unattended"), [])
+        self.assertIn("unattended_policy_disabled",
+                      autopublish.production_gate_reasons(opened, environment, mode="unattended"))
 
     def test_enabled_policy_fixture_passes_required_input_validation(self):
         with tempfile.TemporaryDirectory() as folder:

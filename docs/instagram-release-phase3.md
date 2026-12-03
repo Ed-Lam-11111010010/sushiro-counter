@@ -1,8 +1,9 @@
 # Instagram release hardening: Phase 3
 
-Status recorded 2026-12-03. This experimental branch still has
+Status recorded 2026-12-04. This experimental branch still has
 `productionEnabled: false` and `killSwitch: true`. No Instagram item has been
-written to the production menu or merged to `master` by this work.
+written to the production menu or merged to `master` by this work; PR #29 already
+published the ten-item winter campaign to master.
 
 ## Candidate queue and evidence
 
@@ -59,10 +60,10 @@ has required reviewers: every scheduled or manually enabled run pauses at its
 approval job before acquiring the publication lock. Because approval is requested
 before candidate planning, a protected configuration would ask for approval on
 each daily run even when no item qualifies. That is supervised operation, not
-unattended publication. Unattended operation would require a separate administrator
-decision to remove reviewer approval and accept that control tradeoff. The actual
-repository does not currently have this environment, so no reviewer rule is
-configured.
+unattended publication. Unattended operation uses a separate master-only environment;
+the supervised environment's reviewer rule remains intact. The actual repository
+does not currently have either Instagram release environment, so neither approval
+path is configured.
 
 The daily publisher workflow also runs a separate, contents-read-only lifecycle
 revalidation job. It records unchanged evidence, changed evidence, unavailable
@@ -128,6 +129,69 @@ Repository settings were read directly from GitHub on 2026-12-03:
 Production activation remains blocked pending independent review and repository
 administrator configuration of branch protection, required checks, and a protected
 release environment. Keep both policy flags closed until then.
+
+## Targeted release modes and scan cadence
+
+- **Supervised** remains the default for manual and scheduled publication. It uses
+  the existing `instagram-autopublish` environment and waits for its required
+  reviewer before the release job can start.
+- **Unattended** is a separate, opt-in mode with its own policy version and a
+  separate `instagram-autopublish-unattended` environment. It only permits one to
+  three evidence-backed additions to one already verified, all-Hong-Kong campaign.
+  Existing promotion fields, item IDs, prices, saved-order IDs, and evidence cannot
+  change. New campaigns, withdrawals, restricted branches, conflicting prices,
+  ambiguous currency, OCR-derived prices, merchandise, and conditional add-ons are
+  rejected. Partial discovery can contribute directly verified additions, but never
+  proves an item was withdrawn.
+- Unattended eligibility requires current public post evidence, a high-confidence
+  `sushiro.hk` author record, a clear item-specific start date, all-HK availability,
+  explicit HKD evidence or the separately recorded official-account `$` inference,
+  and stable source provenance. Future start dates remain in promotions and enter
+  `menu.json` only on their start date. Until-sold-out items remain active until
+  independently withdrawn or expired; source outages do not remove them.
+- `productionEnabled=false`, `killSwitch=true`, `unattended.enabled=false`, and the
+  unattended approved policy version is unset. These are independent gates and must
+  remain closed until a separate release review approves the policy.
+- Candidate PR events run the read-only staging verifier with trusted base code and
+  data-only candidate input. A daily stable-order recovery queue remains in place;
+  event runs for the same PR replace obsolete in-flight previews. Neither path
+  publishes or merges candidate changes.
+- The local Windows task uses eight daily triggers spaced three hours apart from
+  its configured local start time. Task Scheduler ignores overlapping instances;
+  previously verified post pages are re-fetched no more often than every 12 hours,
+  while profile discovery and newly exposed links are checked each run.
+- Pages artifacts now include both workflow run ID and attempt number for the
+  upload, deploy selection, and persisted result receipt. The Dec 4 master deployment
+  completed successfully; served `index.html`, `menu.json`, and `data/promotions.json`
+  matched master byte-for-byte. The served catalog contained 88 unique products and
+  one winter campaign with ten unique items.
+
+### Administrator setup checklist (not applied)
+
+1. Protect `master`, require it to be up to date, disable administrator bypass,
+   and require both `validate` and `validate-local-scanner-windows` checks.
+2. Keep `instagram-autopublish` restricted to `master`, disallow admin bypass, and
+   configure the designated required reviewer(s) for supervised releases.
+3. If unattended mode is approved later, create the separate
+   `instagram-autopublish-unattended` environment restricted to `master`, with admin
+   bypass disabled and no reviewer or wait timer. Do not reuse the supervised
+   environment or remove its reviewer rule.
+4. Configure the least-privilege repository token `SUSHIRO_RELEASE_CONTROLS_TOKEN`
+   with `Administration: read` only. Do not put it in scanner or candidate workflows.
+5. Leave `SUSHIRO_INSTAGRAM_AUTOPUBLISH_ENABLED` unset/false,
+   `SUSHIRO_INSTAGRAM_AUTOPUBLISH_KILL_SWITCH=true`,
+   `SUSHIRO_INSTAGRAM_UNATTENDED_ENABLED` unset/false,
+   and both approved policy-version variables unset until separate approval.
+6. To activate supervised publication, independently approve the current base policy,
+   set only its matching approved version, and confirm the reviewer environment and
+   branch controls through a dry run. Each scheduled release will still require a
+   reviewer.
+7. Unattended mode requires an additional independent policy review and matching
+   unattended version approval. Only then may an administrator explicitly enable
+   both production flags and choose unattended mode. It is not enabled by this PR.
+
+The official menu updater remains enabled at its existing daily 06:00 HKT schedule;
+these scanner and release-mode changes do not alter that workflow.
 
 ## Checks
 

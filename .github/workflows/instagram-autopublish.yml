@@ -3,6 +3,12 @@ name: Release verified Instagram promotions
 on:
   workflow_dispatch:
     inputs:
+      release_mode:
+        description: Supervised requires a reviewer; unattended is limited to approved low-risk additions
+        type: choice
+        options: [supervised, unattended]
+        default: supervised
+        required: true
       candidate_pr:
         description: Optionally scope a manual run to one candidate PR
         type: number
@@ -47,6 +53,9 @@ jobs:
     if: github.ref == 'refs/heads/master' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    concurrency:
+      group: sushiro-instagram-candidate-review-queue
+      queue: max
     permissions:
       contents: read
       pull-requests: write
@@ -179,22 +188,29 @@ jobs:
   release-approval:
     if: >-
       github.ref == 'refs/heads/master' &&
+      ((inputs.release_mode == 'unattended' ||
+        (github.event_name == 'schedule' && vars.SUSHIRO_INSTAGRAM_RELEASE_MODE == 'unattended')) ||
+       (inputs.release_mode == 'supervised' || vars.SUSHIRO_INSTAGRAM_RELEASE_MODE != 'unattended')) &&
       vars.SUSHIRO_INSTAGRAM_AUTOPUBLISH_ENABLED == 'true' &&
       vars.SUSHIRO_INSTAGRAM_AUTOPUBLISH_KILL_SWITCH == 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    environment: instagram-autopublish
+    environment:
+      name: ${{ (inputs.release_mode || vars.SUSHIRO_INSTAGRAM_RELEASE_MODE) == 'unattended' && 'instagram-autopublish-unattended' || 'instagram-autopublish' }}
     permissions:
       contents: read
     steps:
-      - name: Require approval before a supervised publication run
-        run: echo "Instagram publication is enabled for this run; the release job starts only after environment approval."
+      - name: Confirm the selected protected release environment
+        run: echo "Release mode is protected by its configured GitHub environment."
 
   release:
     needs: release-approval
     if: >-
       needs.release-approval.result == 'success' &&
       github.ref == 'refs/heads/master' &&
+      ((inputs.release_mode == 'unattended' ||
+        (github.event_name == 'schedule' && vars.SUSHIRO_INSTAGRAM_RELEASE_MODE == 'unattended')) ||
+       (inputs.release_mode == 'supervised' || vars.SUSHIRO_INSTAGRAM_RELEASE_MODE != 'unattended')) &&
       vars.SUSHIRO_INSTAGRAM_AUTOPUBLISH_ENABLED == 'true' &&
       vars.SUSHIRO_INSTAGRAM_AUTOPUBLISH_KILL_SWITCH == 'false'
     runs-on: ubuntu-latest
@@ -210,9 +226,12 @@ jobs:
       deployment_sha: ${{ steps.pages.outputs.deployment_sha }}
       deployment_request: ${{ steps.pages.outputs.deployment_request }}
     env:
+      SUSHIRO_INSTAGRAM_RELEASE_MODE: ${{ inputs.release_mode || vars.SUSHIRO_INSTAGRAM_RELEASE_MODE || 'supervised' }}
       SUSHIRO_INSTAGRAM_AUTOPUBLISH_ENABLED: ${{ vars.SUSHIRO_INSTAGRAM_AUTOPUBLISH_ENABLED }}
       SUSHIRO_INSTAGRAM_AUTOPUBLISH_KILL_SWITCH: ${{ vars.SUSHIRO_INSTAGRAM_AUTOPUBLISH_KILL_SWITCH }}
       SUSHIRO_INSTAGRAM_AUTOPUBLISH_APPROVED_POLICY_VERSION: ${{ vars.SUSHIRO_INSTAGRAM_AUTOPUBLISH_APPROVED_POLICY_VERSION }}
+      SUSHIRO_INSTAGRAM_UNATTENDED_ENABLED: ${{ vars.SUSHIRO_INSTAGRAM_UNATTENDED_ENABLED }}
+      SUSHIRO_INSTAGRAM_UNATTENDED_APPROVED_POLICY_VERSION: ${{ vars.SUSHIRO_INSTAGRAM_UNATTENDED_APPROVED_POLICY_VERSION }}
     steps:
       - name: Check out trusted master code
         uses: actions/checkout@v4
@@ -227,19 +246,22 @@ jobs:
         env:
           CONTROL_TOKEN: ${{ secrets.SUSHIRO_RELEASE_CONTROLS_TOKEN }}
           GH_TOKEN: ${{ github.token }}
+          RELEASE_MODE: ${{ inputs.release_mode || vars.SUSHIRO_INSTAGRAM_RELEASE_MODE || 'supervised' }}
         run: |
           if [[ -z "$CONTROL_TOKEN" ]]; then
             echo "::error::Configure the repository-scoped Administration-read token before enabling Instagram publication."
             exit 1
           fi
           mkdir -p .cache/release-controls
+          if [[ "$RELEASE_MODE" == unattended ]]; then ENVIRONMENT=instagram-autopublish-unattended; else ENVIRONMENT=instagram-autopublish; fi
           if ! GH_TOKEN="$CONTROL_TOKEN" gh api "repos/$GITHUB_REPOSITORY/branches/master/protection" > .cache/release-controls/branch.json; then printf 'null\n' > .cache/release-controls/branch.json; fi
-          if ! gh api "repos/$GITHUB_REPOSITORY/environments/instagram-autopublish" > .cache/release-controls/environment.json; then printf 'null\n' > .cache/release-controls/environment.json; fi
-          if ! gh api "repos/$GITHUB_REPOSITORY/environments/instagram-autopublish/deployment-branch-policies" > .cache/release-controls/branches.json; then printf 'null\n' > .cache/release-controls/branches.json; fi
+          if ! gh api "repos/$GITHUB_REPOSITORY/environments/$ENVIRONMENT" > .cache/release-controls/environment.json; then printf 'null\n' > .cache/release-controls/environment.json; fi
+          if ! gh api "repos/$GITHUB_REPOSITORY/environments/$ENVIRONMENT/deployment-branch-policies" > .cache/release-controls/branches.json; then printf 'null\n' > .cache/release-controls/branches.json; fi
           python scripts/instagram_release.py check-controls \
             --branch-protection .cache/release-controls/branch.json \
             --environment-json .cache/release-controls/environment.json \
-            --branch-policies .cache/release-controls/branches.json
+            --branch-policies .cache/release-controls/branches.json \
+            --release-mode "$RELEASE_MODE"
       - name: Build from every immutable candidate PR using fresh public evidence
         id: plan
         env:

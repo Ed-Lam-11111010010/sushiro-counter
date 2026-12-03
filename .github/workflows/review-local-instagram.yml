@@ -2,6 +2,7 @@ name: Preview locally discovered Instagram candidates
 
 on:
   pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches:
       - experiment/instagram-auto-publish-plan-b
     paths:
@@ -9,6 +10,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: instagram-candidate-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
   review-preview:

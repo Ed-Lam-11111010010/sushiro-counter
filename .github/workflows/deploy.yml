@@ -56,6 +56,7 @@ jobs:
 
       - uses: actions/upload-pages-artifact@v3
         with:
+          name: sushiro-pages-${{ github.run_id }}-${{ github.run_attempt }}
           path: '.'
 
       - name: Reject a stale deployment after artifact preparation
@@ -64,6 +65,8 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: sushiro-pages-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Verify the served menu, promotions, app and revision
         id: readback
@@ -102,6 +105,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: pages-deployment-${{ inputs.request_id || format('push-{0}', github.run_id) }}
+          name: pages-deployment-${{ github.run_id }}-${{ github.run_attempt }}
           path: pages-deployment-result/deployment-result.json
           if-no-files-found: error

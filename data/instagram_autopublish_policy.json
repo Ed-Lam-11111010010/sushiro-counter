@@ -36,5 +36,11 @@
     "聯乘飲品套裝",
     "特盛海灣貝海苔包配飛魚子"
   ],
-  "allowOfficialHkDollarContext": true
+  "allowOfficialHkDollarContext": true,
+  "unattended": {
+    "enabled": false,
+    "policyVersion": "sushiro-instagram-unattended-v1",
+    "approvedPolicyVersion": null,
+    "maximumItemsPerRun": 3
+  }
 }

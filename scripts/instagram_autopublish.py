@@ -153,6 +153,16 @@ def validate_policy(policy: dict[str, object]) -> None:
     providers = policy.get("trustedOcrProviders")
     if not isinstance(providers, list) or any(not isinstance(entry, str) or not entry.strip() for entry in providers):
         raise ValueError("trustedOcrProviders must be a list of non-empty provider identifiers")
+    unattended = policy.get("unattended")
+    if (not isinstance(unattended, dict) or not isinstance(unattended.get("enabled"), bool)
+            or not isinstance(unattended.get("policyVersion"), str)
+            or not unattended["policyVersion"].strip()
+            or (unattended.get("approvedPolicyVersion") is not None
+                and unattended.get("approvedPolicyVersion") != unattended["policyVersion"])
+            or isinstance(unattended.get("maximumItemsPerRun"), bool)
+            or not isinstance(unattended.get("maximumItemsPerRun"), int)
+            or not 1 <= unattended["maximumItemsPerRun"] <= 3):
+        raise ValueError("Unattended policy must be versioned, disabled by default, and limited to 1-3 items")
 
 
 def validate_candidate_document(document: dict[str, object]) -> None:
@@ -1264,10 +1274,14 @@ def evaluate_candidates(
     return {"preview": preview, "diff": diff, "nextPromotions": next_promotions}
 
 
-def production_gate_reasons(policy: dict[str, object], environment: dict[str, str] | None = None) -> list[str]:
+def production_gate_reasons(
+    policy: dict[str, object], environment: dict[str, str] | None = None, *, mode: str = "supervised",
+) -> list[str]:
     if environment is None:
         environment = os.environ
     reasons: list[str] = []
+    if mode not in {"supervised", "unattended"}:
+        return ["release_mode_invalid"]
     if policy.get("productionEnabled") is not True:
         reasons.append("policy_production_flag_disabled")
     if policy.get("killSwitch") is not False:
@@ -1280,7 +1294,101 @@ def production_gate_reasons(policy: dict[str, object], environment: dict[str, st
         reasons.append("policy_version_not_explicitly_approved")
     if policy.get("approvedPolicyVersion") != policy.get("policyVersion"):
         reasons.append("policy_file_approval_version_mismatch")
+    if mode == "unattended":
+        unattended = policy.get("unattended") if isinstance(policy.get("unattended"), dict) else {}
+        if unattended.get("enabled") is not True:
+            reasons.append("unattended_policy_disabled")
+        if environment.get("SUSHIRO_INSTAGRAM_UNATTENDED_ENABLED", "").lower() != "true":
+            reasons.append("unattended_environment_flag_disabled")
+        if unattended.get("approvedPolicyVersion") != unattended.get("policyVersion"):
+            reasons.append("unattended_policy_file_version_not_approved")
+        if environment.get("SUSHIRO_INSTAGRAM_UNATTENDED_APPROVED_POLICY_VERSION") != unattended.get("policyVersion"):
+            reasons.append("unattended_policy_version_not_explicitly_approved")
     return reasons
+
+
+def unattended_addition_reasons(result: dict[str, object], current: dict[str, object], *, maximum_items: int = 3) -> list[str]:
+    """Permit only evidence-backed additive items in one already verified HK campaign."""
+    if not result.get("diff", {}).get("wouldChangePromotions"):
+        return []
+    old_rows = current.get("promotions", [])
+    new_rows = result.get("nextPromotions", {}).get("promotions", [])
+    old = {str(row.get("id")): row for row in old_rows if isinstance(row, dict)}
+    new = {str(row.get("id")): row for row in new_rows if isinstance(row, dict)}
+    reasons: set[str] = set()
+    if old.keys() != new.keys():
+        reasons.add("unattended_new_or_withdrawn_promotion")
+    changed = [key for key in old.keys() & new.keys() if old[key] != new[key]]
+    if len(changed) != 1:
+        reasons.add("unattended_requires_one_existing_campaign")
+    decisions = result.get("preview", {}).get("decisions", [])
+    for promotion_id in changed:
+        before, after = old[promotion_id], new[promotion_id]
+        if before.get("verificationStatus") != "verified" or before.get("branchScope") != "all-hk":
+            reasons.add("unattended_campaign_not_verified_all_hk")
+        if any(before.get(key) != after.get(key) for key in before.keys() | after.keys()
+               if key not in {"items", "sourceUrls", "verificationAudit"}):
+            reasons.add("unattended_existing_campaign_metadata_changed")
+        old_sources, next_sources = set(before.get("sourceUrls", [])), set(after.get("sourceUrls", []))
+        if not old_sources <= next_sources:
+            reasons.add("unattended_source_history_removed")
+        old_audit, next_audit = before.get("verificationAudit", {}), after.get("verificationAudit", {})
+        for field in old_audit.keys() | next_audit.keys():
+            if field not in {"sourceHistory", "sourcePostIds"} and old_audit.get(field) != next_audit.get(field):
+                reasons.add("unattended_audit_history_rewritten")
+        old_history = {json.dumps(row, sort_keys=True, ensure_ascii=False) for row in old_audit.get("sourceHistory", [])}
+        next_history = {json.dumps(row, sort_keys=True, ensure_ascii=False) for row in next_audit.get("sourceHistory", [])}
+        if not old_history <= next_history:
+            reasons.add("unattended_audit_history_removed")
+        if not set(old_audit.get("sourcePostIds", [])) <= set(next_audit.get("sourcePostIds", [])):
+            reasons.add("unattended_source_post_ids_removed")
+        before_items = {str(item.get("id")): item for item in before.get("items", []) if isinstance(item, dict)}
+        after_items = {str(item.get("id")): item for item in after.get("items", []) if isinstance(item, dict)}
+        if any(after_items.get(item_id) != item for item_id, item in before_items.items()):
+            reasons.add("unattended_existing_item_changed_or_removed")
+        additions = [item for item_id, item in after_items.items() if item_id not in before_items]
+        old_names = {normalize_name(str(item.get("name", ""))) for item in before_items.values()}
+        if any(normalize_name(str(item.get("name", ""))) in old_names for item in additions):
+            reasons.add("unattended_duplicate_existing_item")
+        if not additions or len(additions) > maximum_items:
+            reasons.add("unattended_addition_batch_out_of_bounds")
+        for item in additions:
+            evidence = item.get("verificationEvidence") if isinstance(item.get("verificationEvidence"), dict) else {}
+            author = evidence.get("authorEvidence") if isinstance(evidence.get("authorEvidence"), dict) else {}
+            matches = [row for row in decisions if isinstance(row, dict)
+                       and row.get("decision") == "eligible"
+                       and row.get("verifiedItemId") == item.get("id")
+                       and row.get("itemName") == item.get("name")
+                       and row.get("price") == item.get("price")]
+            if len(matches) != 1:
+                reasons.add("unattended_item_missing_unique_verified_decision")
+                continue
+            decision = matches[0]
+            quote = str(decision.get("priceEvidenceText", ""))
+            source = decision.get("priceEvidenceSource")
+            explicit_hkd = source == "caption" and re.search(r"(?:HK\$|HKD\s*)\s*\d", quote, re.IGNORECASE)
+            inferred_hkd = (
+                source == "official-hk-context" and re.fullmatch(r"\$\s*\d+(?:\.\d+)?", quote)
+                and evidence.get("currencyInference") == "trusted-HK-official-account-context; not-explicit-HKD"
+                and author.get("account") == "sushiro.hk" and author.get("confidence") == "high"
+            )
+            if not (explicit_hkd or inferred_hkd):
+                reasons.add("unattended_price_evidence_ambiguous_or_ocr")
+            if author.get("account") != "sushiro.hk" or author.get("confidence") != "high":
+                reasons.add("unattended_author_not_independently_verified")
+            if decision.get("itemType") not in {"dish", "drink"}:
+                reasons.add("unattended_item_type_unsupported")
+            if (decision.get("branchScope") != "all-hk"
+                    or decision.get("startDate") != after.get("startDate")
+                    or decision.get("endDate") != after.get("endDate")
+                    or decision.get("supplyCondition") != after.get("supplyCondition")):
+                reasons.add("unattended_branch_or_date_evidence_uncertain")
+            sale_evidence = item.get("saleEvidence") if isinstance(item.get("saleEvidence"), dict) else {}
+            if (evidence.get("source") != source or evidence.get("sourceUrl") != decision.get("sourceEvidenceUrl")
+                    or not isinstance(evidence.get("nameAndPriceEvidence"), str)
+                    or not sale_evidence.get("branchText") or not sale_evidence.get("startDateText")):
+                reasons.add("unattended_provenance_incomplete")
+    return sorted(reasons)
 
 
 def run(

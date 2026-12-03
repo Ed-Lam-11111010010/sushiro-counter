@@ -38,6 +38,7 @@ PUBLIC_INDEX_FEED_URL = "https://www.bing.com/search?" + urlencode({
 FETCH_ATTEMPTS = 2
 MAX_DISCOVERED_POSTS = 24
 OVERLAP_DAYS = 7
+KNOWN_POST_REFRESH_HOURS = 12
 EXTRACTION_VERSION = "instagram-caption-v3"
 HONG_KONG_TZ = timezone(timedelta(hours=8), "Asia/Hong_Kong")
 
@@ -999,6 +1000,12 @@ def validate_scan_state(data: dict[str, object]) -> None:
         fingerprint = entry.get("contentFingerprint")
         if not isinstance(fingerprint, str) or not re.fullmatch(r"[0-9a-f]{64}", fingerprint):
             raise ValueError(f"Invalid Instagram content fingerprint: {post_id}")
+        last_fetched = entry.get("lastFetchedAt")
+        if last_fetched is not None:
+            try:
+                datetime.fromisoformat(str(last_fetched))
+            except ValueError as exc:
+                raise ValueError(f"Invalid Instagram post fetch timestamp: {post_id}") from exc
 
 
 def write_scan_state(path: Path, state: dict[str, object]) -> None:
@@ -1035,6 +1042,21 @@ def should_process_post(
     except ValueError:
         return True
     return published_date >= previous_date - timedelta(days=OVERLAP_DAYS)
+
+
+def should_defer_known_post_refresh(last_fetched_at: str | None, now: datetime) -> bool:
+    """Throttle repeat post-page reads while profile discovery remains frequent."""
+    if not isinstance(last_fetched_at, str):
+        return False
+    try:
+        previous = datetime.fromisoformat(last_fetched_at)
+    except ValueError:
+        return False
+    if previous.tzinfo is None:
+        previous = previous.replace(tzinfo=HONG_KONG_TZ)
+    current = now if now.tzinfo else now.replace(tzinfo=HONG_KONG_TZ)
+    age = current - previous.astimezone(current.tzinfo)
+    return timedelta(0) <= age < timedelta(hours=KNOWN_POST_REFRESH_HOURS)
 
 
 def merge_items(old_items: object, new_items: object) -> list[dict[str, object]]:
@@ -1309,6 +1331,13 @@ def detect(
     post_fetch_failed = False
     manual_fetch_failed = False
     discovery_incomplete = False
+    post_pages_fetched = 0
+    cached_post_pages = 0
+    existing_by_url = {
+        row.get("url"): row for row in existing.get("posts", [])
+        if isinstance(row, dict) and isinstance(row.get("url"), str)
+    }
+    clock = now or datetime.now(HONG_KONG_TZ)
 
     try:
         profile_page = fetcher(profile_url)
@@ -1369,6 +1398,17 @@ def detect(
             f"processed {MAX_DISCOVERED_POSTS} in profile/source order with unseen IDs first."
         )
     for post_url in selected_urls:
+        post_id = canonical_post_id(post_url)
+        previous_entry = discovered_posts.get(post_id) if isinstance(discovered_posts.get(post_id), dict) else {}
+        cached_candidate = existing_by_url.get(post_url)
+        if (isinstance(cached_candidate, dict) and cached_candidate.get("authorEvidence")
+                and should_defer_known_post_refresh(previous_entry.get("lastFetchedAt"), clock)):
+            verified_post_ids.add(post_id)
+            cached_post_pages += 1
+            previous_entry["lastSeenAt"] = attempt_at
+            discovered_posts[post_id] = previous_entry
+            continue
+        post_pages_fetched += 1
         try:
             post_page = fetcher(post_url)
         except Exception as exc:
@@ -1434,6 +1474,7 @@ def detect(
             "publishedAt": candidate.get("publishedAt"),
             "contentFingerprint": fingerprint,
             "lastSeenAt": attempt_at,
+            "lastFetchedAt": attempt_at,
         }
         if (
             post_url not in existing_urls
@@ -1489,6 +1530,10 @@ def detect(
         candidate.setdefault("discoverySources", ["manual-source"])
         annotate_existing_menu_matches(candidate, existing_menu_ids)
     posts = merge_posts(existing.get("posts"), list(current_posts.values()))
+    if cached_post_pages:
+        limitations.append(
+            f"Reused {cached_post_pages} previously verified post page(s); known post pages refresh at most once every {KNOWN_POST_REFRESH_HOURS} hours."
+        )
     if profile_fetch_status == "unavailable" and all_discovered_post_urls:
         source_status = "partial"
         post_discovery_status = "partial"
@@ -1551,6 +1596,8 @@ def detect(
         "attempt": {
             "linksDiscovered": len(all_discovered_post_urls),
             "postsAttempted": len(selected_urls),
+            "postPagesFetched": post_pages_fetched,
+            "cachedPostPages": cached_post_pages,
             "verifiedPublicPostIds": sorted(verified_post_ids),
             "sourceErrors": source_errors,
             "postFailures": post_failures,

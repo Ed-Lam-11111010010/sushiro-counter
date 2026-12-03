@@ -2,6 +2,7 @@
 [CmdletBinding()]
 param(
     [string]$Time = "09:00", # WINDOWS LOCAL TIME, not necessarily Hong Kong time
+    [ValidateRange(1,24)][int]$IntervalHours = 3,
     [string]$PythonExe = "",
     [string]$TaskName = "SushiroInstagramReviewCandidates"
 )
@@ -9,6 +10,9 @@ param(
 $ErrorActionPreference = "Stop"
 if ($Time -notmatch '^(?:[01]\d|2[0-3]):[0-5]\d$') {
     throw "Time must be local Windows HH:mm format (e.g. 09:00)."
+}
+if ((24 % $IntervalHours) -ne 0) {
+    throw "IntervalHours must divide 24 evenly (e.g. 3, 4, 6, 8, 12, or 24)."
 }
 $repo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 $source = Join-Path $PSScriptRoot "local_instagram_bridge.py"
@@ -46,15 +50,22 @@ $arguments = '-NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionP
     $launcher + '" -PythonExe "' + $PythonExe + '" -StateDir "' + $state + '"'
 $windowsPowerShell = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
 $action = New-ScheduledTaskAction -Execute $windowsPowerShell -Argument $arguments -WorkingDirectory $repo
-$trigger = New-ScheduledTaskTrigger -Daily -At ([datetime]::ParseExact($Time, "HH:mm", $null))
+$startTime = [datetime]::ParseExact($Time, "HH:mm", [Globalization.CultureInfo]::InvariantCulture)
+$localTimes = @()
+$triggers = for ($hour = 0; $hour -lt 24; $hour += $IntervalHours) {
+    $scheduledTime = $startTime.AddHours($hour)
+    $localTimes += $scheduledTime.ToString("HH:mm", [Globalization.CultureInfo]::InvariantCulture)
+    New-ScheduledTaskTrigger -Daily -At $scheduledTime
+}
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 20)
 # Use only the logged-in user's gh credentials. No stored password/token.
 $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
 $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
-Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Description "Public Sushiro Instagram scan to draft review PR (no menu publishing)" -Force | Out-Null
+Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $triggers -Principal $principal -Settings $settings -Description "Public Sushiro Instagram scan to draft review PR (no menu publishing)" -Force | Out-Null
 
 Write-Output "Created/updated Windows task: $TaskName"
-Write-Output "Windows local scan time: $Time (computer must be awake and user logged in)"
+Write-Output "Windows local scan times: $($localTimes -join ', ') (computer must be awake and user logged in)"
+Write-Output "Repeat interval: every $IntervalHours hours; overlapping instances are ignored."
 Write-Output "Runner: $source"
 Write-Output "Reports: $state"
 Write-Output ('Dry-run runner: "' + $source + '"')

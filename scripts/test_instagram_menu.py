@@ -251,6 +251,69 @@ class InstagramParserTests(unittest.TestCase):
 
 
 class InstagramSafetyTests(unittest.TestCase):
+    def test_known_post_refresh_throttle_is_twelve_hours_and_fail_open_for_bad_state(self):
+        now = datetime(2026, 12, 4, 12, tzinfo=detector.HONG_KONG_TZ)
+        recent = "2026-12-04T03:00:00+08:00"
+        old = "2026-12-04T00:00:00+08:00"
+        self.assertTrue(detector.should_defer_known_post_refresh(recent, now))
+        self.assertFalse(detector.should_defer_known_post_refresh(old, now))
+        self.assertFalse(detector.should_defer_known_post_refresh("bad-date", now))
+        self.assertFalse(detector.should_defer_known_post_refresh(None, now))
+
+    def test_frequent_profile_scan_reuses_verified_post_html_within_refresh_window(self):
+        url = "https://www.instagram.com/p/AUTO123/"
+        metadata = {
+            "og:description": "新菜式 HK$22",
+            "og:title": "Sushiro HK (@sushiro.hk) on Instagram",
+            "og:url": url,
+            "author": "sushiro.hk",
+            "article:published_time": "2026-12-03T12:00:00+08:00",
+        }
+        cached = detector.make_candidate(url, metadata, today=date(2026, 12, 4))
+        now = datetime(2026, 12, 4, 9, tzinfo=detector.HONG_KONG_TZ)
+        state_data = {
+            "schemaVersion": 1,
+            "lastAttemptAt": "2026-12-04T06:00:00+08:00",
+            "lastSuccessfulScanAt": "2026-12-04T06:00:00+08:00",
+            "discoveredPosts": {"AUTO123": {
+                "url": url, "publishedAt": cached["publishedAt"],
+                "contentFingerprint": cached["contentFingerprint"],
+                "lastSeenAt": "2026-12-04T06:00:00+08:00",
+                "lastFetchedAt": "2026-12-04T06:00:00+08:00",
+            }},
+        }
+        existing_document = {
+            "schemaVersion": 1, "account": "sushiro.hk", "profileUrl": detector.PROFILE_URL,
+            "sourceMethod": "public-html-best-effort", "profileFetchStatus": "success",
+            "postDiscoveryStatus": "found", "sourceStatus": "posts_found", "requiresReview": True,
+            "limitations": [], "posts": [cached],
+        }
+        calls = []
+
+        def fetch(url_to_fetch):
+            calls.append(url_to_fetch)
+            if url_to_fetch == detector.PROFILE_URL:
+                return '<a href="/sushiro.hk/p/AUTO123/">post</a>'
+            if url_to_fetch == detector.OFFICIAL_DISCOVERY_URL:
+                return "<html><body>no links</body></html>"
+            if url_to_fetch == detector.PUBLIC_INDEX_FEED_URL:
+                return "<rss><channel /></rss>"
+            raise AssertionError("A recently verified post page should be served from cache")
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            output, state, sources = root / "candidates.json", root / "state.json", root / "sources.json"
+            output.write_text(json.dumps(existing_document), encoding="utf-8")
+            state.write_text(json.dumps(state_data), encoding="utf-8")
+            sources.write_text(json.dumps({"schemaVersion": 1, "account": "sushiro.hk", "posts": []}), encoding="utf-8")
+            report, _ = detector.detect(output_path=output, state_path=state, sources_path=sources,
+                                        fetcher=fetch, today=now.date(), now=now)
+        self.assertIn(detector.PROFILE_URL, calls)
+        self.assertNotIn(url, calls)
+        self.assertEqual(report["attempt"]["postPagesFetched"], 0)
+        self.assertEqual(report["attempt"]["cachedPostPages"], 1)
+        self.assertTrue(report["discoveryComplete"])
+
     def test_unavailable_source_preserves_existing_candidates(self):
         existing = detector.make_candidate(
             POST_URL,
