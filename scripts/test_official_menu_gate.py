@@ -46,6 +46,12 @@ def status_fixture(**overrides):
 
 
 class OfficialMenuGateTests(unittest.TestCase):
+    def test_live_acceptance_gh_runner_decodes_utf8_on_windows(self):
+        completed = subprocess.CompletedProcess(["gh", "api"], 0, stdout="繁體中文", stderr="")
+        with patch.object(integration.subprocess, "run", return_value=completed) as run:
+            self.assertEqual(integration.run_gh("api", "repos/example/repo"), completed)
+        self.assertEqual(run.call_args.kwargs.get("encoding"), "utf-8")
+
     def test_generated_pr_is_eligible_only_with_exact_head_statuses(self):
         gate.validate_merge_eligibility(
             pr_fixture(), repository=REPOSITORY, expected_sha=HEAD,
@@ -127,6 +133,31 @@ class OfficialMenuGateTests(unittest.TestCase):
         }))
         configured["enforce_admins"] = {"enabled": False}
         self.assertIn("master_admin_bypass_not_disabled", integration.branch_protection_blockers(configured))
+
+    def test_pages_acceptance_selector_accepts_only_verified_revision_run_receipt_identity(self):
+        revision = "c" * 40
+        run_id = 47289544780
+        request_id = f"push-{run_id}"
+        push_run = {
+            "databaseId": run_id, "displayTitle": f"Sushiro Pages {revision} {request_id}",
+            "event": "push", "headSha": revision, "status": "completed", "conclusion": "success",
+            "url": RUN_URL, "createdAt": "2026-12-04T07:29:00Z",
+        }
+        self.assertEqual(
+            integration.select_pages_acceptance_run([push_run], revision=revision, request_id=request_id),
+            push_run,
+        )
+        self.assertIsNone(integration.select_pages_acceptance_run(
+            [push_run], revision=revision, request_id="push-1",
+        ))
+        self.assertIsNone(integration.select_pages_acceptance_run(
+            [push_run], revision="d" * 40, request_id=request_id,
+        ))
+        dispatch_run = {**push_run, "event": "workflow_dispatch", "databaseId": 42}
+        self.assertEqual(
+            integration.select_pages_acceptance_run([dispatch_run], revision=revision, request_id=request_id),
+            dispatch_run,
+        )
 
     def test_live_acceptance_dispatch_targets_master_with_exact_pr_sha(self):
         with patch.object(integration, "run_gh") as run:
