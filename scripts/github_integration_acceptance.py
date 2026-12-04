@@ -51,6 +51,8 @@ def branch_protection_blockers(protection: dict | None) -> list[str]:
     blockers = [f"required_status_missing:{name}" for name in STATUS_CONTEXTS if name not in contexts]
     if required.get("strict") is not True:
         blockers.append("required_status_checks_not_strict")
+    if not (protection.get("enforce_admins") or {}).get("enabled"):
+        blockers.append("master_admin_bypass_not_disabled")
     return blockers
 
 

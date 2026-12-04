@@ -117,12 +117,16 @@ class OfficialMenuGateTests(unittest.TestCase):
             "required_status_checks": {
                 "strict": True,
                 "contexts": list(integration.STATUS_CONTEXTS),
-            }
+            },
+            "enforce_admins": {"enabled": True},
         }
         self.assertEqual(integration.branch_protection_blockers(configured), [])
         self.assertTrue(integration.branch_protection_blockers({
-            "required_status_checks": {"strict": True, "contexts": ["validate", "validate-local-scanner-windows"]}
+            "required_status_checks": {"strict": True, "contexts": ["validate", "validate-local-scanner-windows"]},
+            "enforce_admins": {"enabled": True},
         }))
+        configured["enforce_admins"] = {"enabled": False}
+        self.assertIn("master_admin_bypass_not_disabled", integration.branch_protection_blockers(configured))
 
     def test_live_acceptance_dispatch_targets_master_with_exact_pr_sha(self):
         with patch.object(integration, "run_gh") as run:
