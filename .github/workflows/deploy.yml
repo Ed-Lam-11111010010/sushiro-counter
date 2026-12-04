@@ -1,31 +1,104 @@
 name: Deploy to GitHub Pages
+run-name: Sushiro Pages ${{ inputs.expected_sha || github.sha }} ${{ inputs.request_id || format('push-{0}', github.run_id) }}
 
 on:
   push:
     branches: [master]
   workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Exact master revision to deploy
+        type: string
+        required: true
+      request_id:
+        description: Unique deployment request ID
+        type: string
+        required: true
 
 permissions:
   contents: read
   pages: write
   id-token: write
 
-concurrency:
-  group: pages
-  cancel-in-progress: true
-
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: sushiro-menu-publish
+      queue: max
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Require exact master revision
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha || github.sha }}
+        run: |
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$EXPECTED_SHA" == "$GITHUB_SHA" ]]
+          [[ "$(git ls-remote origin refs/heads/master | cut -f1)" == "$EXPECTED_SHA" ]]
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
       - uses: actions/configure-pages@v5
+
+      - name: Build a revision and asset manifest
+        run: python scripts/pages_release.py prepare --root . --revision "$GITHUB_SHA"
+
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: '.'
-      - name: Deploy to GitHub Pages
+          name: sushiro-pages-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .
+
+      - name: Reject a stale master revision before deployment
+        run: test "$(git ls-remote origin refs/heads/master | cut -f1)" = "$GITHUB_SHA"
+
+      - name: Deploy the uniquely named Pages artifact
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: sushiro-pages-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Verify the served revision and menu assets
+        id: readback
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: >-
+          python scripts/pages_release.py verify --root . --revision "$GITHUB_SHA"
+          --url "$PAGE_URL" --output .cache/pages-readback.json
+
+      - name: Confirm master did not advance during deployment
+        id: freshness
+        if: steps.readback.outcome == 'success'
+        run: test "$(git ls-remote origin refs/heads/master | cut -f1)" = "$GITHUB_SHA"
+
+      - name: Persist deployment result on success or failure
+        if: always()
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha || github.sha }}
+          REQUEST_ID: ${{ inputs.request_id || format('push-{0}', github.run_id) }}
+          DEPLOY_OUTCOME: ${{ steps.deployment.outcome }}
+          VERIFY_OUTCOME: ${{ steps.readback.outcome }}
+          MASTER_OUTCOME: ${{ steps.freshness.outcome }}
+        run: >-
+          python scripts/pages_release.py record --revision "$EXPECTED_SHA"
+          --request-id "$REQUEST_ID" --deployment-outcome "$DEPLOY_OUTCOME"
+          --verify-outcome "$VERIFY_OUTCOME" --master-outcome "$MASTER_OUTCOME"
+          --readback .cache/pages-readback.json
+          --output pages-deployment-result/deployment-result.json
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pages-deployment-${{ github.run_id }}-${{ github.run_attempt }}
+          path: pages-deployment-result/deployment-result.json
+          if-no-files-found: error
