@@ -1,0 +1,162 @@
+name: Validate exact menu PR head
+run-name: >-
+  Menu PR #${{ inputs.pull_request_number || github.event.pull_request.number }} @
+  ${{ inputs.expected_sha || github.event.pull_request.head.sha }}
+  (${{ inputs.request_id || 'pull-request' }})
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      pull_request_number:
+        description: Open master PR to validate
+        type: number
+        required: true
+      expected_sha:
+        description: Exact current PR head commit
+        type: string
+        required: true
+      request_id:
+        description: Unique request ID for automated menu updates
+        type: string
+        required: false
+        default: manual
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: menu-validation-${{ inputs.pull_request_number || github.event.pull_request.number }}-${{ inputs.expected_sha || github.event.pull_request.head.sha }}
+  cancel-in-progress: false
+
+jobs:
+  resolve-target:
+    if: github.event_name != 'pull_request_target' || github.event.pull_request.head.ref != 'chore/auto-menu-update'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      pull_request_number: ${{ steps.target.outputs.pull_request_number }}
+      expected_sha: ${{ steps.target.outputs.expected_sha }}
+      repository: ${{ steps.target.outputs.repository }}
+      request_id: ${{ steps.target.outputs.request_id }}
+    steps:
+      - name: Confirm the PR is open on master at the requested head
+        id: target
+        uses: actions/github-script@v7
+        env:
+          PR_NUMBER: ${{ inputs.pull_request_number || github.event.pull_request.number }}
+          EXPECTED_SHA: ${{ inputs.expected_sha || github.event.pull_request.head.sha }}
+          REQUEST_ID: ${{ inputs.request_id || format('pr-{0}', github.event.pull_request.number) }}
+        with:
+          script: |
+            const number = Number(process.env.PR_NUMBER);
+            const expected = process.env.EXPECTED_SHA;
+            if (!Number.isInteger(number) || number < 1 || !/^[0-9a-f]{40}$/.test(expected || "")) {
+              core.setFailed("A PR number and full expected head SHA are required.");
+              return;
+            }
+            const {data: pr} = await github.rest.pulls.get({
+              owner: context.repo.owner, repo: context.repo.repo, pull_number: number,
+            });
+            if (pr.state !== "open" || pr.draft || pr.base.ref !== "master" || pr.head.sha !== expected || !pr.head.repo) {
+              core.setFailed("The PR is closed, draft, based elsewhere, or no longer at the requested head.");
+              return;
+            }
+            core.setOutput("pull_request_number", String(number));
+            core.setOutput("expected_sha", expected);
+            core.setOutput("repository", pr.head.repo.full_name);
+            core.setOutput("request_id", process.env.REQUEST_ID || "pull-request");
+
+  mark-pending:
+    needs: resolve-target
+    if: needs.resolve-target.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+      statuses: write
+    steps:
+      - name: Mark both required status contexts pending on the exact PR head
+        uses: actions/github-script@v7
+        env:
+          PR_NUMBER: ${{ needs.resolve-target.outputs.pull_request_number }}
+          EXPECTED_SHA: ${{ needs.resolve-target.outputs.expected_sha }}
+        with:
+          script: |
+            const number = Number(process.env.PR_NUMBER);
+            const expected = process.env.EXPECTED_SHA;
+            const {data: pr} = await github.rest.pulls.get({
+              owner: context.repo.owner, repo: context.repo.repo, pull_number: number,
+            });
+            if (pr.state !== "open" || pr.base.ref !== "master" || pr.head.sha !== expected) {
+              core.setFailed("The PR head changed before validation started.");
+              return;
+            }
+            const target = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            for (const name of ["menu-validation/ubuntu", "menu-validation/windows"]) {
+              await github.rest.repos.createCommitStatus({
+                owner: context.repo.owner, repo: context.repo.repo, sha: expected,
+                state: "pending", context: name, target_url: target,
+                description: "Exact-head validation is running",
+              });
+            }
+
+  validate:
+    needs: [resolve-target, mark-pending]
+    if: >-
+      always() &&
+      needs.resolve-target.result == 'success' &&
+      needs.mark-pending.result == 'success'
+    uses: ./.github/workflows/validate.yml
+    with:
+      expected_sha: ${{ needs.resolve-target.outputs.expected_sha }}
+      repository: ${{ needs.resolve-target.outputs.repository }}
+    permissions:
+      contents: read
+      pull-requests: read
+
+  publish-validation-statuses:
+    needs: [resolve-target, mark-pending, validate]
+    if: >-
+      always() &&
+      needs.resolve-target.result == 'success' &&
+      needs.mark-pending.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+      statuses: write
+    steps:
+      - name: Publish final validation statuses only for the unchanged PR head
+        uses: actions/github-script@v7
+        env:
+          PR_NUMBER: ${{ needs.resolve-target.outputs.pull_request_number }}
+          EXPECTED_SHA: ${{ needs.resolve-target.outputs.expected_sha }}
+          VALIDATION_RESULT: ${{ needs.validate.result }}
+        with:
+          script: |
+            const number = Number(process.env.PR_NUMBER);
+            const expected = process.env.EXPECTED_SHA;
+            const {data: pr} = await github.rest.pulls.get({
+              owner: context.repo.owner, repo: context.repo.repo, pull_number: number,
+            });
+            if (pr.state !== "open" || pr.base.ref !== "master" || pr.head.sha !== expected) {
+              core.setFailed("The PR head changed during validation; no status was applied to its new head.");
+              return;
+            }
+            const passed = process.env.VALIDATION_RESULT === "success";
+            const state = passed ? "success" : "failure";
+            const target = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            for (const name of ["menu-validation/ubuntu", "menu-validation/windows"]) {
+              await github.rest.repos.createCommitStatus({
+                owner: context.repo.owner, repo: context.repo.repo, sha: expected,
+                state, context: name, target_url: target,
+                description: passed ? "Exact-head validation passed" : "Exact-head validation failed",
+              });
+            }
+            if (!passed) core.setFailed("At least one exact-head validation job failed.");
