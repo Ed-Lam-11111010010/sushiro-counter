@@ -26,7 +26,7 @@ PR27 = ROOT / "scripts/fixtures/instagram-pr27-campaign.json"
 ARTIFACTS = ("data/promotions.json", "menu.json", "index.html", "data/instagram_release_audit.json")
 PAGES_MANIFEST = "sushiro-deployment.json"
 PAGES_ASSETS = ("menu.json", "data/promotions.json", "index.html")
-REQUIRED_RELEASE_CHECKS = {"validate", "validate-local-scanner-windows"}
+REQUIRED_RELEASE_CHECKS = {"menu-validation/ubuntu", "menu-validation/windows"}
 
 
 def fixture_document() -> tuple[dict, dict[str, str]]:
@@ -170,6 +170,53 @@ def verified_ci_run(runs: dict, head: str, pr: int | None = None, branch: str | 
         if run.get("head_sha") == head and run.get("conclusion") == "success" and (pr_run or dispatch_run):
             return run["id"]
     return None
+
+
+def validation_dispatch_title(pr: int, head: str, request_id: str) -> str:
+    if pr < 1 or not re.fullmatch(r"[0-9a-f]{40}", head) or not re.fullmatch(r"[A-Za-z0-9._-]{1,100}", request_id):
+        raise ValueError("Invalid shared validation PR, head SHA, or request ID")
+    return f"Menu PR #{pr} @ {head} ({request_id})"
+
+
+def shared_validation_run(
+    runs: dict | list,
+    *,
+    pr: int,
+    head: str,
+    request_id: str,
+    master_head: str,
+) -> dict | None:
+    """Select the trusted master dispatcher for this exact candidate PR head."""
+    expected_title = validation_dispatch_title(pr, head, request_id)
+    pages = runs.get("workflow_runs", []) if isinstance(runs, dict) else runs
+    rows = [row for page in pages for row in (page if isinstance(page, list) else [page])]
+    matches = [row for row in rows if isinstance(row, dict)
+               and row.get("event") == "workflow_dispatch"
+               and row.get("head_branch") == "master"
+               and row.get("head_sha") == master_head
+               and row.get("display_title") == expected_title
+               and isinstance(row.get("id"), int)]
+    return max(matches, key=lambda row: (str(row.get("created_at", "")), row["id"])) if matches else None
+
+
+def verify_shared_validation_statuses(status_document: dict, head: str, run_url: str) -> None:
+    """Require both distinct commit-status contexts on the exact candidate SHA."""
+    if status_document.get("sha") != head:
+        raise RuntimeError("Commit status response is for a different candidate SHA")
+    latest: dict[str, dict] = {}
+    for status in status_document.get("statuses", []):
+        context = status.get("context")
+        if not isinstance(context, str):
+            continue
+        previous = latest.get(context)
+        if previous is None or int(status.get("id", 0)) > int(previous.get("id", 0)):
+            latest[context] = status
+    for context in sorted(REQUIRED_RELEASE_CHECKS):
+        status = latest.get(context)
+        if not status or status.get("state") != "success":
+            raise RuntimeError(f"Shared exact-head status is not successful: {context}")
+        if status.get("target_url") != run_url:
+            raise RuntimeError(f"Shared status points to a different validation run: {context}")
 
 
 def require_expected_head(expected: str, actual: str) -> None:
@@ -333,7 +380,10 @@ def verify_deployment_result(result: dict, revision: str, request_id: str) -> di
         raise RuntimeError("Pages readback contains an invalid asset hash")
     if urlparse(str(readback.get("verifiedUrl", ""))).scheme != "https":
         raise RuntimeError("Pages readback URL is not HTTPS")
-    if result.get("deploymentConclusion") != "success":
+    if (result.get("deploymentOutcome") != "success"
+            or result.get("deploymentConclusion") != "success"
+            or result.get("verificationOutcome") != "success"
+            or result.get("masterFreshnessOutcome") != "success"):
         raise RuntimeError("Pages workflow did not complete successfully")
     return result
 
@@ -345,14 +395,19 @@ def deployment_result_document(
     verify_outcome: str,
     readback: dict | None,
     error: str | None = None,
+    master_outcome: str = "success",
 ) -> dict:
-    verified = deployment_outcome == "success" and verify_outcome == "success" and isinstance(readback, dict)
+    verified = (deployment_outcome == "success" and verify_outcome == "success"
+                and master_outcome == "success" and isinstance(readback, dict))
     result = {
         "schemaVersion": 1,
         "requestId": request_id,
         "expectedRevision": revision,
         "status": "verified" if verified else "failed",
+        "deploymentOutcome": deployment_outcome,
         "deploymentConclusion": "success" if verified else "failure",
+        "verificationOutcome": verify_outcome,
+        "masterFreshnessOutcome": master_outcome,
         "readback": readback if verified else None,
     }
     if not verified:
@@ -545,6 +600,7 @@ def main() -> None:
     parser.add_argument("--repository")
     parser.add_argument("--deployment-outcome")
     parser.add_argument("--verify-outcome")
+    parser.add_argument("--master-outcome")
     parser.add_argument("--readback", type=Path)
     parser.add_argument("--bundle", type=Path)
     parser.add_argument("--branch")
@@ -555,11 +611,13 @@ def main() -> None:
         print(json.dumps(wait_for_pages_deployment(args.repository, args.revision, args.request_id, args.output)))
         return
     if args.mode == "record-pages-result":
-        if not args.revision or not args.request_id or not args.deployment_outcome or not args.verify_outcome or args.output is None:
+        if (not args.revision or not args.request_id or not args.deployment_outcome
+                or not args.verify_outcome or not args.master_outcome or args.output is None):
             parser.error("record-pages-result requires revision, request, outcomes, and output")
         readback = json.loads(args.readback.read_text(encoding="utf-8")) if args.readback and args.readback.exists() else None
         result = deployment_result_document(args.revision, args.request_id, args.deployment_outcome,
-                                           args.verify_outcome, readback)
+                                           args.verify_outcome, readback,
+                                           master_outcome=args.master_outcome)
         policy.write_json(args.output, result)
         print(json.dumps(result))
         if result["status"] != "verified":

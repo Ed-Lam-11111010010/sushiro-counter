@@ -264,6 +264,7 @@ jobs:
       actions: write
       contents: write
       pull-requests: write
+      statuses: read
     outputs:
       deployment_sha: ${{ steps.pages.outputs.deployment_sha }}
       deployment_request: ${{ steps.pages.outputs.deployment_request }}
@@ -413,14 +414,17 @@ jobs:
           echo "pr=$(jq -r .number .cache/release/proposal.json)" >> "$GITHUB_OUTPUT"
           echo "head=$(jq -r .headSha .cache/release/proposal.json)" >> "$GITHUB_OUTPUT"
           echo "branch=$(jq -r .branch .cache/release/proposal.json)" >> "$GITHUB_OUTPUT"
-      - name: Dispatch CI for the immutable generated head
+      - name: Dispatch shared exact-head validation from master
         if: steps.proposal.outputs.pr != ''
         env:
           GH_TOKEN: ${{ github.token }}
-          BRANCH: ${{ steps.proposal.outputs.branch }}
+          PR: ${{ steps.proposal.outputs.pr }}
           HEAD_SHA: ${{ steps.proposal.outputs.head }}
-        run: gh workflow run validate.yml --ref "$BRANCH" -f expected_sha="$HEAD_SHA"
-      - name: Require both successful exact-head CI jobs and current release protections
+          REQUEST_ID: instagram-${{ github.run_id }}
+        run: |
+          gh workflow run validate-menu-head.yml --ref master \
+            -f pull_request_number="$PR" -f expected_sha="$HEAD_SHA" -f request_id="$REQUEST_ID"
+      - name: Require shared commit statuses and current release protections
         if: steps.proposal.outputs.pr != ''
         id: merge
         env:
@@ -428,23 +432,30 @@ jobs:
           CONTROL_TOKEN: ${{ secrets.SUSHIRO_RELEASE_CONTROLS_TOKEN }}
           RELEASE_MODE: ${{ inputs.release_mode || vars.SUSHIRO_INSTAGRAM_RELEASE_MODE || 'supervised' }}
           PR: ${{ steps.proposal.outputs.pr }}
-          BRANCH: ${{ steps.proposal.outputs.branch }}
           HEAD_SHA: ${{ steps.proposal.outputs.head }}
+          REQUEST_ID: instagram-${{ github.run_id }}
         run: |
           set +x
           set -euo pipefail
           success=false
           for attempt in $(seq 1 45); do
-            runs=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/validate.yml/runs" -f head_sha="$HEAD_SHA" -f event=workflow_dispatch -f branch="$BRANCH")
-            run=$(python -c 'import json,sys; sys.path.insert(0,"scripts"); from instagram_release import verified_ci_run; print(verified_ci_run(json.load(sys.stdin), sys.argv[1], branch=sys.argv[2]) or "")' "$HEAD_SHA" "$BRANCH" <<< "$runs")
+            runs=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/validate-menu-head.yml/runs" -f event=workflow_dispatch -f branch=master -f per_page=100)
+            run=$(python -c 'import json,sys; sys.path.insert(0,"scripts"); from instagram_release import shared_validation_run; row=shared_validation_run(json.load(sys.stdin), pr=int(sys.argv[1]), head=sys.argv[2], request_id=sys.argv[3], master_head=sys.argv[4]); print(json.dumps(row) if row else "")' "$PR" "$HEAD_SHA" "$REQUEST_ID" "$GITHUB_SHA" <<< "$runs")
             if [[ -n "$run" ]]; then
-              jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs")
-              if jq -e '(["validate","validate-local-scanner-windows"] - [.jobs[] | select(.conclusion == "success") | .name]) == []' <<< "$jobs"; then success=true; break; fi
+              run_id=$(jq -r .id <<< "$run")
+              if [[ "$(jq -r .status <<< "$run")" == completed && "$(jq -r .conclusion <<< "$run")" == success && "$(jq -r .head_sha <<< "$run")" == "$GITHUB_SHA" ]]; then
+                run_url=$(jq -r .html_url <<< "$run")
+                statuses=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/status")
+                if python -c 'import json,sys; sys.path.insert(0,"scripts"); from instagram_release import verify_shared_validation_statuses; verify_shared_validation_statuses(json.load(sys.stdin), sys.argv[1], sys.argv[2])' "$HEAD_SHA" "$run_url" <<< "$statuses" 2>/dev/null; then
+                  success=true
+                  break
+                fi
+              fi
             fi
             sleep 15
           done
           [[ "$success" == true ]]
-          test "$(gh run view "$run" --json headSha --jq .headSha)" = "$HEAD_SHA"
+          test "$(gh run view "$run_id" --json headSha --jq .headSha)" = "$GITHUB_SHA"
           test "$(git ls-remote origin refs/heads/master | cut -f1)" = "$GITHUB_SHA"
           test "$(gh pr view "$PR" --json headRefOid --jq .headRefOid)" = "$HEAD_SHA"
           [[ -n "$CONTROL_TOKEN" ]]

@@ -78,7 +78,6 @@ jobs:
           for attempt in $(seq 1 12); do
             if python scripts/instagram_release.py verify-pages --url "$PAGE_URL" --revision "$EXPECTED_SHA" --root . > .cache/pages-readback.json 2> .cache/pages-readback-error.log; then
               cat .cache/pages-readback.json
-              test "$(git ls-remote origin refs/heads/master | cut -f1)" = "$EXPECTED_SHA"
               exit 0
             fi
             sleep 5
@@ -87,18 +86,25 @@ jobs:
           echo "::error::The served Pages revision or menu assets did not match the deployed commit."
           exit 1
 
+      - name: Confirm master did not advance during deployment
+        id: freshness
+        if: steps.readback.outcome == 'success'
+        run: test "$(git ls-remote origin refs/heads/master | cut -f1)" = "$GITHUB_SHA"
+
       - name: Record deployment result even when upload or readback fails
         if: always()
         env:
           REQUEST_ID: ${{ inputs.request_id || format('push-{0}', github.run_id) }}
           DEPLOYMENT_OUTCOME: ${{ steps.deployment.outcome }}
           VERIFY_OUTCOME: ${{ steps.readback.outcome }}
+          MASTER_OUTCOME: ${{ steps.freshness.outcome }}
         run: >-
           python scripts/instagram_release.py record-pages-result
           --revision "$GITHUB_SHA"
           --request-id "$REQUEST_ID"
           --deployment-outcome "$DEPLOYMENT_OUTCOME"
           --verify-outcome "$VERIFY_OUTCOME"
+          --master-outcome "$MASTER_OUTCOME"
           --readback .cache/pages-readback.json
           --output pages-deployment-result/deployment-result.json
 

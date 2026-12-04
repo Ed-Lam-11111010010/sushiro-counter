@@ -273,6 +273,33 @@ class ReleaseTests(unittest.TestCase):
         self.assertIsNone(release.verified_ci_run({"workflow_runs": [dispatch]}, "a" * 40,
                                                   branch="automation/other"))
 
+    def test_shared_validation_run_and_exact_commit_statuses_are_bound_to_candidate(self):
+        candidate = "a" * 40
+        master = "b" * 40
+        request_id = "instagram-acceptance-13"
+        title = release.validation_dispatch_title(27, candidate, request_id)
+        run = {
+            "id": 13, "event": "workflow_dispatch", "head_branch": "master", "head_sha": master,
+            "display_title": title, "status": "completed", "conclusion": "success",
+            "html_url": "https://github.com/example/repo/actions/runs/13",
+            "created_at": "2026-12-04T06:00:00Z",
+        }
+        self.assertEqual(release.shared_validation_run(
+            {"workflow_runs": [run]}, pr=27, head=candidate, request_id=request_id, master_head=master,
+        ), run)
+        self.assertIsNone(release.shared_validation_run(
+            {"workflow_runs": [run]}, pr=28, head=candidate, request_id=request_id, master_head=master,
+        ))
+        statuses = {"sha": candidate, "statuses": [
+            {"id": 1, "context": "menu-validation/ubuntu", "state": "success", "target_url": run["html_url"]},
+            {"id": 2, "context": "menu-validation/windows", "state": "success", "target_url": run["html_url"]},
+        ]}
+        release.verify_shared_validation_statuses(statuses, candidate, run["html_url"])
+        with self.assertRaisesRegex(RuntimeError, "different validation run"):
+            release.verify_shared_validation_statuses(statuses, candidate, "https://example/old-run")
+        with self.assertRaisesRegex(RuntimeError, "different candidate SHA"):
+            release.verify_shared_validation_statuses(statuses, master, run["html_url"])
+
     def test_failed_deploy_and_tamper_preserve_previous_then_can_rollback(self):
         result = self.calculate()
         with tempfile.TemporaryDirectory() as folder:
@@ -397,7 +424,14 @@ class ReleaseTests(unittest.TestCase):
         readback = {"revision": revision, "verifiedUrl": "https://ed-lam-11111010010.github.io/sushiro-counter/",
                     "sha256": {path: "b" * 64 for path in release.PAGES_ASSETS}}
         receipt = release.deployment_result_document(revision, request_id, "success", "success", readback)
+        self.assertEqual(receipt["deploymentConclusion"], "success")
+        self.assertEqual(receipt["masterFreshnessOutcome"], "success")
         self.assertEqual(release.verify_deployment_result(receipt, revision, request_id), receipt)
+        stale_master = release.deployment_result_document(
+            revision, request_id, "success", "success", readback, master_outcome="failure",
+        )
+        with self.assertRaisesRegex(RuntimeError, "did not verify"):
+            release.verify_deployment_result(stale_master, revision, request_id)
         failed = release.deployment_result_document(revision, request_id, "failure", "skipped", None, "deployment action failed")
         with self.assertRaisesRegex(RuntimeError, "did not verify"):
             release.verify_deployment_result(failed, revision, request_id)
@@ -787,6 +821,12 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn("instagram_release.py propose", release_job)
         self.assertIn("gh pr merge \"$PR\" --squash --match-head-commit \"$HEAD_SHA\"", release_job)
         self.assertIn("SUSHIRO_RELEASE_CONTROLS_TOKEN", release_job)
+        self.assertIn("statuses: read", release_job)
+        self.assertIn("gh workflow run validate-menu-head.yml --ref master", release_job)
+        self.assertIn("verify_shared_validation_statuses", release_job)
+        self.assertEqual(release.REQUIRED_RELEASE_CHECKS,
+                         {"menu-validation/ubuntu", "menu-validation/windows"})
+        self.assertNotIn('gh workflow run validate.yml --ref "$BRANCH"', release_job)
         self.assertIn("CONTROL_TOKEN: ${{ secrets.SUSHIRO_RELEASE_CONTROLS_TOKEN }}", release_job)
         self.assertIn("GH_TOKEN: ${{ github.token }}", release_job)
         self.assertIn('GH_TOKEN="$CONTROL_TOKEN" gh api "repos/$GITHUB_REPOSITORY/branches/master/protection"', release_job)
@@ -812,6 +852,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn("run-name: Sushiro Pages", deployment)
         self.assertIn("EXPECTED: ${{ inputs.expected_sha || github.sha }}", deployment)
         self.assertIn("record-pages-result", deployment)
+        self.assertIn("--master-outcome \"$MASTER_OUTCOME\"", deployment)
         self.assertIn("pages-deployment-", deployment)
         self.assertIn("sushiro-pages-${{ github.run_id }}-${{ github.run_attempt }}", deployment)
         self.assertIn("artifact_name: sushiro-pages-${{ github.run_id }}-${{ github.run_attempt }}", deployment)
@@ -859,7 +900,7 @@ class ReleaseTests(unittest.TestCase):
         workflow = (release.ROOT / ".github/workflows/instagram-autopublish.yml").read_text(encoding="utf-8")
         preflight = workflow.split("      - name: Fail closed unless master checks and release protections exist", 1)[1].split(
             "      - name:", 1)[0]
-        final_merge = workflow.split("      - name: Require both successful exact-head CI jobs and current release protections", 1)[1].split(
+        final_merge = workflow.split("      - name: Require shared commit statuses and current release protections", 1)[1].split(
             "      - name: Dispatch Pages", 1)[0]
         mode_expression = "RELEASE_MODE: ${{ inputs.release_mode || vars.SUSHIRO_INSTAGRAM_RELEASE_MODE || 'supervised' }}"
         environment_selector = (
