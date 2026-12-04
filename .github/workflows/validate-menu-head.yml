@@ -98,7 +98,7 @@ jobs:
               return;
             }
             const target = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
-            for (const name of ["menu-validation/ubuntu", "menu-validation/windows"]) {
+            for (const name of ["validate", "validate-local-scanner-windows"]) {
               await github.rest.repos.createCommitStatus({
                 owner: context.repo.owner, repo: context.repo.repo, sha: expected,
                 state: "pending", context: name, target_url: target,
@@ -152,7 +152,7 @@ jobs:
             const passed = process.env.VALIDATION_RESULT === "success";
             const state = passed ? "success" : "failure";
             const target = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
-            for (const name of ["menu-validation/ubuntu", "menu-validation/windows"]) {
+            for (const name of ["validate", "validate-local-scanner-windows"]) {
               await github.rest.repos.createCommitStatus({
                 owner: context.repo.owner, repo: context.repo.repo, sha: expected,
                 state, context: name, target_url: target,

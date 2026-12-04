@@ -36,8 +36,8 @@ def pr_fixture(**overrides):
 
 def status_fixture(**overrides):
     statuses = [
-        {"id": 10, "context": "menu-validation/ubuntu", "state": "success", "target_url": RUN_URL},
-        {"id": 11, "context": "menu-validation/windows", "state": "success", "target_url": RUN_URL},
+        {"id": 10, "context": "validate", "state": "success", "target_url": RUN_URL},
+        {"id": 11, "context": "validate-local-scanner-windows", "state": "success", "target_url": RUN_URL},
     ]
     statuses.extend(overrides.pop("statuses", []))
     return {"sha": HEAD, "statuses": statuses, **overrides}
@@ -75,8 +75,8 @@ class OfficialMenuGateTests(unittest.TestCase):
     def test_stale_or_failed_status_cannot_authorize_merge(self):
         variants = [
             status_fixture(sha="c" * 40),
-            status_fixture(statuses=[{"id": 12, "context": "menu-validation/windows", "state": "failure", "target_url": RUN_URL}]),
-            status_fixture(statuses=[{"id": 12, "context": "menu-validation/ubuntu", "state": "success", "target_url": "https://example/old-run"}]),
+            status_fixture(statuses=[{"id": 12, "context": "validate-local-scanner-windows", "state": "failure", "target_url": RUN_URL}]),
+            status_fixture(statuses=[{"id": 12, "context": "validate", "state": "success", "target_url": "https://example/old-run"}]),
             {"sha": HEAD, "statuses": []},
         ]
         for statuses in variants:
@@ -102,6 +102,32 @@ class OfficialMenuGateTests(unittest.TestCase):
         self.assertEqual(gate.select_workflow_run(runs, title="the same")["databaseId"], 2)
         self.assertIsNone(gate.select_workflow_run(runs, title="missing"))
 
+    def test_actual_gh_run_list_fields_include_event_for_both_waiters(self):
+        updater = (ROOT / ".github/workflows/update-menu.yml").read_text(encoding="utf-8")
+        field_lines = [line.strip()[len("--json "):].split(" > ", 1)[0]
+                       for line in updater.splitlines() if line.strip().startswith("--json ")]
+        self.assertEqual(len(field_lines), 2)
+        expected_fields = {
+            "databaseId", "displayTitle", "event", "headSha", "status",
+            "conclusion", "url", "createdAt",
+        }
+        for fields in field_lines:
+            with self.subTest(fields=fields):
+                self.assertEqual(set(fields.split(",")), expected_fields)
+
+        # gh run list --json uses these exact property names and value forms.
+        cli_json = json.loads("""[
+          {"databaseId": 47264070794, "displayTitle": "Menu PR #42 @ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa (official-42)",
+           "event": "workflow_dispatch", "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+           "status": "completed", "conclusion": "success", "url": "https://github.com/example/repo/actions/runs/42",
+           "createdAt": "2026-12-04T04:00:00Z"}
+        ]""")
+        selected = gate.select_workflow_run(cli_json, title=cli_json[0]["displayTitle"])
+        self.assertEqual(selected["event"], "workflow_dispatch")
+        self.assertEqual(selected["databaseId"], 47264070794)
+        self.assertEqual(selected["headSha"], "b" * 40)
+        self.assertEqual(selected["conclusion"], "success")
+
     def test_workflows_use_exact_head_statuses_and_respect_branch_protection(self):
         validate = (ROOT / ".github/workflows/validate.yml").read_text(encoding="utf-8")
         dispatch = (ROOT / ".github/workflows/validate-menu-head.yml").read_text(encoding="utf-8")
@@ -113,8 +139,8 @@ class OfficialMenuGateTests(unittest.TestCase):
         self.assertIn("pull_request_target:", dispatch)
         self.assertIn("workflow_dispatch:", dispatch)
         self.assertIn("statuses: write", dispatch)
-        self.assertIn('"menu-validation/ubuntu"', dispatch)
-        self.assertIn('"menu-validation/windows"', dispatch)
+        self.assertIn('"validate"', dispatch)
+        self.assertIn('"validate-local-scanner-windows"', dispatch)
         self.assertIn("uses: ./.github/workflows/validate.yml", dispatch)
         self.assertIn("gh workflow run validate-menu-head.yml --ref master", updater)
         self.assertIn('expected_sha="$HEAD_SHA"', updater)
@@ -122,6 +148,7 @@ class OfficialMenuGateTests(unittest.TestCase):
         self.assertNotIn("--admin", updater)
         self.assertNotIn("--auto", updater)
         self.assertIn("peter-evans/create-pull-request@v7", updater)
+        self.assertIn("if: github.ref == 'refs/heads/master'", updater)
         self.assertIn('cron: "0 22 * * *"', updater)
         self.assertIn("branches: [master]", updater)
         self.assertIn("branches: [master]", deploy)

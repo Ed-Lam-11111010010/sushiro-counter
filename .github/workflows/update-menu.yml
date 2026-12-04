@@ -17,6 +17,7 @@ permissions:
 
 jobs:
   update-menu:
+    if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     concurrency:
@@ -132,7 +133,7 @@ jobs:
           run_id=""
           for attempt in $(seq 1 90); do
             gh run list --workflow validate-menu-head.yml --event workflow_dispatch --branch master --limit 100 \
-              --json databaseId,displayTitle,headSha,status,conclusion,url,createdAt > .cache/menu-release/validation-runs.json
+              --json databaseId,displayTitle,event,headSha,status,conclusion,url,createdAt > .cache/menu-release/validation-runs.json
             if selected=$(python scripts/official_menu_gate.py select-run \
               --runs-json .cache/menu-release/validation-runs.json --title "$title"); then
               run_id=$(jq -r .databaseId <<< "$selected")
@@ -228,7 +229,7 @@ jobs:
           selected=""
           for attempt in $(seq 1 80); do
             gh run list --workflow deploy.yml --event workflow_dispatch --branch master --limit 100 \
-              --json databaseId,displayTitle,headSha,status,conclusion,url,createdAt > .cache/pages-wait/runs.json
+              --json databaseId,displayTitle,event,headSha,status,conclusion,url,createdAt > .cache/pages-wait/runs.json
             selected=$(python scripts/pages_release.py select-run --runs .cache/pages-wait/runs.json --title "$title" 2>/dev/null || true)
             if [[ -n "$selected" && "$(jq -r .status <<< "$selected")" == "completed" ]]; then break; fi
             sleep 15

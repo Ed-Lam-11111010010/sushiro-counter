@@ -118,6 +118,8 @@ def deployment_receipt(
         "requestId": request_id,
         "expectedRevision": revision,
         "deploymentOutcome": deployment_outcome,
+        # PR #13's waiter consumes this compatibility field.
+        "deploymentConclusion": "success" if verified else "failure",
         "verificationOutcome": verify_outcome,
         "masterFreshnessOutcome": master_outcome,
         "status": "verified" if verified else "failed",
@@ -133,6 +135,7 @@ def verify_receipt(receipt: dict, revision: str, request_id: str) -> dict:
             or receipt.get("expectedRevision") != revision):
         raise ValueError("Pages receipt does not match the requested revision and ID")
     if (receipt.get("status") != "verified" or receipt.get("deploymentOutcome") != "success"
+            or receipt.get("deploymentConclusion") != "success"
             or receipt.get("verificationOutcome") != "success"
             or receipt.get("masterFreshnessOutcome") != "success"):
         raise RuntimeError(receipt.get("error", "Pages deployment is not verified"))

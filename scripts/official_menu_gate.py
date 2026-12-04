@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 
-STATUS_CONTEXTS = ("menu-validation/ubuntu", "menu-validation/windows")
+STATUS_CONTEXTS = ("validate", "validate-local-scanner-windows")
 MENU_PATHS = {"index.html", "menu.json"}
 FULL_SHA = re.compile(r"^[0-9a-f]{40}$")
 

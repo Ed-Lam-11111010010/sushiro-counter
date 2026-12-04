@@ -103,11 +103,31 @@ class PagesReleaseTests(unittest.TestCase):
         readback = pages.verify_deployment(self.url, REVISION, self.root)
         readback["verifiedUrl"] = "https://pages.example.com/"
         verified = pages.deployment_receipt(REVISION, "official-3", "success", "success", readback)
+        self.assertEqual(verified["deploymentConclusion"], "success")
         with self.assertRaisesRegex(ValueError, "does not match"):
             pages.verify_receipt(verified, "b" * 40, "official-3")
         verified["readback"]["verifiedUrl"] = "http://pages.example.com/"
         with self.assertRaisesRegex(ValueError, "HTTPS"):
             pages.verify_receipt(verified, REVISION, "official-3")
+
+    def test_pr13_pages_waiter_receipt_fields_remain_compatible(self):
+        self.serve_manifest()
+        readback = pages.verify_deployment(self.url, REVISION, self.root)
+        readback["verifiedUrl"] = "https://pages.example.com/"
+        receipt = pages.deployment_receipt(REVISION, "instagram-13", "success", "success", readback)
+        self.assertEqual(receipt["schemaVersion"], 1)
+        self.assertEqual(receipt["requestId"], "instagram-13")
+        self.assertEqual(receipt["expectedRevision"], REVISION)
+        self.assertEqual(receipt["status"], "verified")
+        self.assertEqual(receipt["deploymentConclusion"], "success")
+        self.assertEqual(receipt["readback"]["revision"], REVISION)
+        self.assertEqual(set(receipt["readback"]["sha256"]), set(pages.ASSETS))
+        self.assertEqual(pages.verify_receipt(receipt, REVISION, "instagram-13"), receipt)
+
+        incompatible = dict(receipt)
+        incompatible.pop("deploymentConclusion")
+        with self.assertRaises(RuntimeError):
+            pages.verify_receipt(incompatible, REVISION, "instagram-13")
 
     def test_run_attempt_and_pages_dispatch_are_exact_and_unique(self):
         self.assertEqual(pages.artifact_name(42, 3, "sushiro-pages"), "sushiro-pages-42-3")
