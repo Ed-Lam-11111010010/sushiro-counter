@@ -85,13 +85,21 @@ repository-scoped token behavior and does not need the new release-controls secr
 The read-only source check has only `contents: read` and no repository secret. GitHub's
 [`GITHUB_TOKEN` permissions](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#permissions)
 do not include Administration, so the Instagram publisher preflight requires
-`SUSHIRO_RELEASE_CONTROLS_TOKEN`, a fine-grained token restricted to this repository
-with only `Administration: read`. The job's ephemeral `GITHUB_TOKEN` supplies the
-separate `Actions: read` permission needed to inspect environment rules. The stored
-token cannot write menu data, merge PRs, or deploy, and is referenced only by the
-master-only publisher, never by candidate workflows. This credential is not
-configured today, so Instagram publication remains blocked while official menu
-synchronization continues.
+`SUSHIRO_RELEASE_CONTROLS_TOKEN`, a repository-scoped fine-grained token with only
+`Administration: read` and `Variables: read`. It is used for GET-only reads of
+master branch protection and repository Actions variables. The variables endpoint
+uses its documented maximum page size of 30 with pagination. The job's ephemeral
+`GITHUB_TOKEN` supplies the separate `Actions: read` permission needed to inspect
+environment rules. The stored token cannot write menu data, merge PRs, or deploy,
+and is referenced only by the master-only publisher, never by candidate workflows.
+It is not configured today, so the live authenticated preflight has not been run and
+Instagram publication remains blocked while official menu synchronization
+continues. See GitHub's [branch protection API](https://docs.github.com/en/rest/branches/branch-protection)
+and [repository variables API](https://docs.github.com/en/rest/actions/variables).
+Once this workflow is on `master` and the token is installed, manual dispatch with
+`read_only_preflight=true` runs only those GET requests, skips candidate processing
+and release jobs, and prints only endpoint success and the number of variables read.
+The token and variable values are not printed or uploaded.
 
 ## Real read-only source check and current blockers
 
@@ -228,7 +236,8 @@ This trigger is a proposal only; the publisher remains schedule/manual driven.
    bypass disabled and no reviewer or wait timer. Do not reuse the supervised
    environment or remove its reviewer rule.
 4. Configure the least-privilege repository token `SUSHIRO_RELEASE_CONTROLS_TOKEN`
-   with `Administration: read` only. Do not put it in scanner or candidate workflows.
+   with only `Administration: read` and `Variables: read`. Do not put it in scanner
+   or candidate workflows.
 5. Leave `SUSHIRO_INSTAGRAM_AUTOPUBLISH_ENABLED` unset/false,
    `SUSHIRO_INSTAGRAM_AUTOPUBLISH_KILL_SWITCH=true`,
    `SUSHIRO_INSTAGRAM_UNATTENDED_ENABLED` unset/false,
@@ -243,6 +252,30 @@ This trigger is a proposal only; the publisher remains schedule/manual driven.
 
 The official menu updater remains enabled at its existing daily 06:00 HKT schedule;
 these scanner and release-mode changes do not alter that workflow.
+
+### Safe administrator rollout order (not performed)
+
+1. Keep Instagram publication flags disabled and leave the current official menu
+   updater on its existing schedule. Do not require the Windows check yet.
+2. First land an independently approved compatibility-only updater/validation
+   change. Current `master` still auto-merges its official menu PR, and its
+   validation workflow has no Windows job. Requiring that check now would block
+   official menu updates. The experimental branch contains the exact-head
+   Ubuntu/Windows wait path, but it has not been merged; extract that compatibility
+   change separately if PR #13 remains unmerged.
+3. After compatible workflows reach `master`, dispatch validation for the exact
+   current master revision and confirm both `validate` and
+   `validate-local-scanner-windows` pass. Confirm the official updater waits for
+   those same check names on its pinned menu-PR head before merging.
+4. Then protect `master`: require up-to-date branches, both checks and pull-request
+   review, and disable administrator bypass. Keep the official updater's schedule
+   and Pages dispatch unchanged.
+5. Add `SUSHIRO_RELEASE_CONTROLS_TOKEN` only after branch protection is active, then
+   run a read-only preflight and confirm the protected-branch and variables GETs
+   succeed. Do not expose this credential to pull-request or scanner workflows.
+6. Keep every Instagram enable flag off, the kill switch on and approved policy
+   versions unset. Any supervised or unattended activation requires separate
+   approval; this setup does not activate either mode.
 
 ## Checks
 

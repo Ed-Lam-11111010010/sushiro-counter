@@ -790,7 +790,11 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn("CONTROL_TOKEN: ${{ secrets.SUSHIRO_RELEASE_CONTROLS_TOKEN }}", release_job)
         self.assertIn("GH_TOKEN: ${{ github.token }}", release_job)
         self.assertIn('GH_TOKEN="$CONTROL_TOKEN" gh api "repos/$GITHUB_REPOSITORY/branches/master/protection"', release_job)
+        self.assertIn('GH_TOKEN="$CONTROL_TOKEN" gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/variables?per_page=30"', release_job)
         self.assertIn('gh api "repos/$GITHUB_REPOSITORY/environments/$ENVIRONMENT"', release_job)
+        self.assertNotIn('actions/variables?per_page=100', release_job)
+        self.assertNotIn('echo "$CONTROL_TOKEN"', release_job)
+        self.assertNotIn('--verbose', release_job)
         self.assertNotIn("concurrency:", publisher_workflow.split("jobs:", 1)[0])
         release_wait = publisher_workflow.split("  wait-for-pages:", 1)[1]
         self.assertNotIn("concurrency:", release_wait)
@@ -868,9 +872,24 @@ class ReleaseTests(unittest.TestCase):
             self.assertIn('--release-mode "$RELEASE_MODE"', step)
             self.assertIn("--repo-vars-json .cache/release-controls/repo-vars.json", step)
             self.assertIn("--policy data/instagram_autopublish_policy.json", step)
-            self.assertIn("actions/variables?per_page=100", step)
+            self.assertIn('GH_TOKEN="$CONTROL_TOKEN" gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/variables?per_page=30"', step)
+            self.assertNotIn('actions/variables?per_page=100', step)
+            self.assertIn("set +x", step)
         self.assertLess(final_merge.index("check-controls"), final_merge.index('gh pr merge "$PR"'))
         self.assertIn("the supervised release mode", workflow)
+        self.assertIn("read_only_preflight:", workflow)
+        self.assertIn("inputs.read_only_preflight != true", workflow)
+        readonly_preflight = workflow.split("  read-only-control-preflight:", 1)[1].split("  release-approval:", 1)[0]
+        self.assertIn("github.ref == 'refs/heads/master' && inputs.read_only_preflight == true", readonly_preflight)
+        self.assertIn("CONTROL_TOKEN: ${{ secrets.SUSHIRO_RELEASE_CONTROLS_TOKEN }}", readonly_preflight)
+        self.assertIn("gh api \"repos/$GITHUB_REPOSITORY/branches/master/protection\"", readonly_preflight)
+        self.assertIn('GH_TOKEN="$CONTROL_TOKEN" gh api --paginate --slurp', readonly_preflight)
+        self.assertIn('actions/variables?per_page=30', readonly_preflight)
+        self.assertIn("set +x", readonly_preflight)
+        self.assertNotIn("pull-requests: write", readonly_preflight)
+        self.assertNotIn("contents: write", readonly_preflight)
+        self.assertNotIn("echo \"$CONTROL_TOKEN\"", readonly_preflight)
+        self.assertNotIn("--verbose", readonly_preflight)
 
         branch = {
             "required_status_checks": {"strict": True, "contexts": sorted(release.REQUIRED_RELEASE_CHECKS)},
@@ -933,6 +952,20 @@ class ReleaseTests(unittest.TestCase):
                 stopped = subprocess.run(command, cwd=release.ROOT, capture_output=True, text=True)
                 self.assertEqual(stopped.returncode, 2, stopped.stdout + stopped.stderr)
                 self.assertIn("environment_kill_switch_active", json.loads(stopped.stdout)["findings"])
+
+    def test_checked_in_production_path_is_dormant_for_both_release_modes(self):
+        config = policy.read_json(policy.POLICY_PATH)
+        self.assertIs(config["productionEnabled"], False)
+        self.assertIs(config["killSwitch"], True)
+        self.assertIsNone(config["approvedPolicyVersion"])
+        self.assertIs(config["unattended"]["enabled"], False)
+        self.assertIsNone(config["unattended"]["approvedPolicyVersion"])
+        for mode in ("supervised", "unattended"):
+            reasons = policy.production_gate_reasons(config, {}, mode=mode)
+            self.assertIn("policy_production_flag_disabled", reasons)
+            self.assertIn("policy_kill_switch_active", reasons)
+            self.assertIn("environment_feature_flag_disabled", reasons)
+            self.assertIn("environment_kill_switch_active", reasons)
 
     def test_pages_readback_checks_revision_and_served_menu_and_promotion_bytes(self):
         import shutil
