@@ -1,0 +1,535 @@
+name: Release verified Instagram promotions
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_mode:
+        description: Supervised requires a reviewer; unattended is limited to approved low-risk additions
+        type: choice
+        options: [supervised, unattended]
+        default: supervised
+        required: true
+      candidate_pr:
+        description: Optionally scope a manual run to one candidate PR
+        type: number
+        required: false
+      rollback:
+        description: Prepare a rollback through the same production gates
+        type: boolean
+        default: false
+      read_only_preflight:
+        description: Only test the read-only release-control credential; never publish
+        type: boolean
+        default: false
+  schedule:
+    - cron: "45 1 * * *" # 09:45 HKT, after the Windows scan
+
+permissions:
+  contents: read
+
+jobs:
+  revalidate-active-promotions:
+    if: github.ref == 'refs/heads/master' && inputs.read_only_preflight != true && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Check out trusted master code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Recheck active promotion evidence without changing menu data
+        run: python scripts/instagram_release.py revalidate --output .cache/instagram-revalidation
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: instagram-promotion-revalidation-${{ github.run_id }}
+          path: .cache/instagram-revalidation
+          include-hidden-files: true
+          if-no-files-found: warn
+
+  review-candidate-queue:
+    if: github.ref == 'refs/heads/master' && inputs.read_only_preflight != true && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    concurrency:
+      group: sushiro-instagram-candidate-review-queue
+      queue: max
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Check out trusted master code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: List all eligible candidate PRs in stable order
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVIEW_BASE: experiment/instagram-auto-publish-plan-b
+        run: |
+          mkdir -p .cache/instagram-queue
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/pulls?state=open&base=$REVIEW_BASE&per_page=100" > .cache/instagram-queue/open-prs.json
+          python scripts/instagram_candidate_queue.py order \
+            --input .cache/instagram-queue/open-prs.json \
+            --repository "$GITHUB_REPOSITORY" \
+            --owner "$GITHUB_REPOSITORY_OWNER" \
+            --base "$REVIEW_BASE" > .cache/instagram-queue/order.txt
+          cat .cache/instagram-queue/order.txt
+      - name: Refresh every pending post and persist per-PR receipts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVIEW_BASE: experiment/instagram-auto-publish-plan-b
+          POLICY_VERSION: sushiro-instagram-autopublish-v2
+        shell: bash
+        run: |
+          set -uo pipefail
+          receipt_errors=0
+          while IFS= read -r pr; do
+            [[ "$pr" =~ ^[0-9]+$ ]] || continue
+            dir=".cache/instagram-queue/pr-$pr"
+            mkdir -p "$dir"
+            if ! gh api "repos/$GITHUB_REPOSITORY/pulls/$pr" > "$dir/pr.json"; then
+              echo "PR #$pr changed or became unavailable; continuing queue."
+              continue
+            fi
+            if [[ -z "$(python scripts/instagram_candidate_queue.py order --input "$dir/pr.json" --repository "$GITHUB_REPOSITORY" --owner "$GITHUB_REPOSITORY_OWNER" --base "$REVIEW_BASE")" ]]; then
+              echo "PR #$pr is no longer an eligible draft; continuing queue."
+              continue
+            fi
+            candidate=$(jq -r .head.sha "$dir/pr.json")
+            base=$(jq -r .base.sha "$dir/pr.json")
+            if ! git fetch --no-tags origin "refs/heads/$REVIEW_BASE"; then
+              echo "Could not refresh review base for PR #$pr; continuing queue."
+              continue
+            fi
+            if ! git fetch --no-tags origin "refs/pull/$pr/head:refs/remotes/origin/instagram-candidate-$pr"; then
+              echo "Could not fetch PR #$pr; continuing queue."
+              continue
+            fi
+            if [[ "$(git rev-parse "refs/remotes/origin/instagram-candidate-$pr")" != "$candidate" ]] || \
+               ! git cat-file -e "$base^{commit}" || \
+               [[ "$(git diff --name-only "$base...$candidate")" != "data/instagram_candidates.json" ]] || \
+               [[ "$(git cat-file -s "$candidate:data/instagram_candidates.json")" -gt 2097152 ]]; then
+              echo "PR #$pr failed immutable candidate-file checks; continuing queue."
+              continue
+            fi
+            git show "$candidate:data/instagram_candidates.json" > "$dir/candidates.json"
+            if ! python -c "import json,sys; sys.path.insert(0,'scripts'); from local_instagram_bridge import validate_review_submission; validate_review_submission(json.load(open(sys.argv[1], encoding='utf-8')))" "$dir/candidates.json"; then
+              echo "PR #$pr candidate data failed schema validation; continuing queue."
+              continue
+            fi
+            if ! gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues/$pr/comments?per_page=100" > "$dir/comments.json"; then
+              echo "Could not read processing receipts for PR #$pr; retrying it next run."
+              receipt_errors=1
+              continue
+            fi
+            if [[ "$(python scripts/instagram_candidate_queue.py receipt-fresh \
+              --comments "$dir/comments.json" --candidate-head "$candidate" --base-head "$GITHUB_SHA" \
+              --policy-version "$POLICY_VERSION" --now "$(date -u +%Y-%m-%dT%H:%M:%S+00:00)")" == true ]]; then
+              echo "PR #$pr has a current receipt; later candidates are still considered."
+              continue
+            fi
+            failed=false
+            if ! python scripts/instagram_release.py live-preview --input "$dir/candidates.json" \
+              --output "$dir/preview" --base-head "$GITHUB_SHA" --candidate-head "$candidate" \
+              > "$dir/run.log" 2>&1; then
+              failed=true
+              python -c "import json,sys; from pathlib import Path; Path(sys.argv[1]).write_text(json.dumps({'summary':{},'sourceReport':{},'decisions':[{'reasons':['live_source_not_verified']}] }), encoding='utf-8')" "$dir/failed-preview.json"
+              preview="$dir/failed-preview.json"
+              cat "$dir/run.log"
+            else
+              preview="$dir/preview/verification.json"
+            fi
+            python scripts/instagram_candidate_queue.py receipt --preview "$preview" \
+              --pull-request "$pr" --candidate-head "$candidate" --base-head "$GITHUB_SHA" \
+              --policy-version "$POLICY_VERSION" --processed-at "$(date -u +%Y-%m-%dT%H:%M:%S+00:00)" \
+              $([[ "$failed" == true ]] && echo --failed) --output "$dir/receipt.json"
+            body=$(python scripts/instagram_candidate_queue.py render-comment --receipt "$dir/receipt.json")
+            comment_id=$(python scripts/instagram_candidate_queue.py comment-id --comments "$dir/comments.json")
+            if [[ -n "$comment_id" ]]; then
+              if ! gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$comment_id" -f body="$body" > "$dir/comment-result.json"; then
+                echo "Could not persist receipt for PR #$pr; it will be retried."
+                receipt_errors=1
+              fi
+            elif ! gh api --method POST "repos/$GITHUB_REPOSITORY/issues/$pr/comments" -f body="$body" > "$dir/comment-result.json"; then
+              echo "Could not persist receipt for PR #$pr; it will be retried."
+              receipt_errors=1
+            fi
+            echo "Processed PR #$pr at $candidate."
+          done < .cache/instagram-queue/order.txt
+          printf '{"trustedBase":"%s","completedAt":"%s","queuedPRs":[' "$GITHUB_SHA" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > .cache/instagram-queue/queue-report.json
+          first=true
+          while IFS= read -r pr; do
+            [[ "$pr" =~ ^[0-9]+$ ]] || continue
+            [[ "$first" == true ]] || printf ',' >> .cache/instagram-queue/queue-report.json
+            printf '{"number":%s}' "$pr" >> .cache/instagram-queue/queue-report.json
+            first=false
+          done < .cache/instagram-queue/order.txt
+          printf ']}\n' >> .cache/instagram-queue/queue-report.json
+          if [[ "$receipt_errors" == 1 ]]; then
+            echo "Some review receipts were not saved; the next run will retry those candidates."
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: instagram-candidate-queue-${{ github.run_id }}
+          path: .cache/instagram-queue
+          include-hidden-files: true
+          if-no-files-found: warn
+
+  read-only-control-preflight:
+    if: github.ref == 'refs/heads/master' && inputs.read_only_preflight == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check out trusted master code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Probe branch protection and repository variables with GET only
+        env:
+          CONTROL_TOKEN: ${{ secrets.SUSHIRO_RELEASE_CONTROLS_TOKEN }}
+        shell: bash
+        run: |
+          set +x
+          set -euo pipefail
+          if [[ -z "$CONTROL_TOKEN" ]]; then
+            echo "::error::Configure the repository-scoped read-only release controls token."
+            exit 1
+          fi
+          if ! branch_json=$(GH_TOKEN="$CONTROL_TOKEN" gh api "repos/$GITHUB_REPOSITORY/branches/master/protection" 2>/dev/null); then
+            echo "::error::Branch-protection GET failed. Check Administration: read and verify master protection exists."
+            exit 1
+          fi
+          if ! variable_pages=$(GH_TOKEN="$CONTROL_TOKEN" gh api --paginate --slurp \
+            "repos/$GITHUB_REPOSITORY/actions/variables?per_page=30" 2>/dev/null); then
+            echo "::error::Repository-variables GET failed. Check Variables: read."
+            exit 1
+          fi
+          jq -e 'type == "object" and has("required_status_checks")' <<< "$branch_json" >/dev/null
+          variable_count=$(jq -r '[.[] | .variables[]] | length' <<< "$variable_pages")
+          echo "Read-only credential preflight passed: Administration: read, Variables: read, repository variable count=$variable_count."
+
+  release-approval:
+    if: >-
+      github.ref == 'refs/heads/master' &&
+      inputs.read_only_preflight != true &&
+      ((inputs.release_mode == 'unattended' ||
+        (github.event_name == 'schedule' && vars.SUSHIRO_INSTAGRAM_RELEASE_MODE == 'unattended')) ||
+       (inputs.release_mode == 'supervised' || vars.SUSHIRO_INSTAGRAM_RELEASE_MODE != 'unattended')) &&
+      vars.SUSHIRO_INSTAGRAM_AUTOPUBLISH_ENABLED == 'true' &&
+      vars.SUSHIRO_INSTAGRAM_AUTOPUBLISH_KILL_SWITCH == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: ${{ (inputs.release_mode || vars.SUSHIRO_INSTAGRAM_RELEASE_MODE) == 'unattended' && 'instagram-autopublish-unattended' || 'instagram-autopublish' }}
+    permissions:
+      contents: read
+    steps:
+      - name: Confirm the selected protected release environment
+        run: echo "Release mode is protected by its configured GitHub environment."
+
+  release:
+    needs: release-approval
+    if: >-
+      needs.release-approval.result == 'success' &&
+      github.ref == 'refs/heads/master' &&
+      inputs.read_only_preflight != true &&
+      ((inputs.release_mode == 'unattended' ||
+        (github.event_name == 'schedule' && vars.SUSHIRO_INSTAGRAM_RELEASE_MODE == 'unattended')) ||
+       (inputs.release_mode == 'supervised' || vars.SUSHIRO_INSTAGRAM_RELEASE_MODE != 'unattended')) &&
+      vars.SUSHIRO_INSTAGRAM_AUTOPUBLISH_ENABLED == 'true' &&
+      vars.SUSHIRO_INSTAGRAM_AUTOPUBLISH_KILL_SWITCH == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    concurrency:
+      group: sushiro-menu-publish
+      queue: max
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: write
+      statuses: read
+    outputs:
+      deployment_sha: ${{ steps.pages.outputs.deployment_sha }}
+      deployment_request: ${{ steps.pages.outputs.deployment_request }}
+    env:
+      SUSHIRO_INSTAGRAM_RELEASE_MODE: ${{ inputs.release_mode || vars.SUSHIRO_INSTAGRAM_RELEASE_MODE || 'supervised' }}
+      SUSHIRO_INSTAGRAM_AUTOPUBLISH_ENABLED: ${{ vars.SUSHIRO_INSTAGRAM_AUTOPUBLISH_ENABLED }}
+      SUSHIRO_INSTAGRAM_AUTOPUBLISH_KILL_SWITCH: ${{ vars.SUSHIRO_INSTAGRAM_AUTOPUBLISH_KILL_SWITCH }}
+      SUSHIRO_INSTAGRAM_AUTOPUBLISH_APPROVED_POLICY_VERSION: ${{ vars.SUSHIRO_INSTAGRAM_AUTOPUBLISH_APPROVED_POLICY_VERSION }}
+      SUSHIRO_INSTAGRAM_UNATTENDED_ENABLED: ${{ vars.SUSHIRO_INSTAGRAM_UNATTENDED_ENABLED }}
+      SUSHIRO_INSTAGRAM_UNATTENDED_APPROVED_POLICY_VERSION: ${{ vars.SUSHIRO_INSTAGRAM_UNATTENDED_APPROVED_POLICY_VERSION }}
+    steps:
+      - name: Check out trusted master code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Fail closed unless master checks and release protections exist
+        env:
+          CONTROL_TOKEN: ${{ secrets.SUSHIRO_RELEASE_CONTROLS_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_MODE: ${{ inputs.release_mode || vars.SUSHIRO_INSTAGRAM_RELEASE_MODE || 'supervised' }}
+        run: |
+          set +x
+          set -euo pipefail
+          if [[ -z "$CONTROL_TOKEN" ]]; then
+            echo "::error::Configure the repository-scoped Administration-read token before enabling Instagram publication."
+            exit 1
+          fi
+          mkdir -p .cache/release-controls
+          if [[ "$RELEASE_MODE" == unattended ]]; then ENVIRONMENT=instagram-autopublish-unattended; else ENVIRONMENT=instagram-autopublish; fi
+          if ! GH_TOKEN="$CONTROL_TOKEN" gh api "repos/$GITHUB_REPOSITORY/branches/master/protection" > .cache/release-controls/branch.json; then printf 'null\n' > .cache/release-controls/branch.json; fi
+          if ! gh api "repos/$GITHUB_REPOSITORY/environments/$ENVIRONMENT" > .cache/release-controls/environment.json; then printf 'null\n' > .cache/release-controls/environment.json; fi
+          if ! gh api "repos/$GITHUB_REPOSITORY/environments/$ENVIRONMENT/deployment-branch-policies" > .cache/release-controls/branches.json; then printf 'null\n' > .cache/release-controls/branches.json; fi
+          GH_TOKEN="$CONTROL_TOKEN" gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/variables?per_page=30" \
+            | jq '[.[] | .variables[] | {key: .name, value: .value}] | from_entries' \
+            > .cache/release-controls/repo-vars.json
+          python scripts/instagram_release.py check-controls \
+            --branch-protection .cache/release-controls/branch.json \
+            --environment-json .cache/release-controls/environment.json \
+            --branch-policies .cache/release-controls/branches.json \
+            --release-mode "$RELEASE_MODE" \
+            --repo-vars-json .cache/release-controls/repo-vars.json \
+            --policy data/instagram_autopublish_policy.json
+      - name: Build from every immutable candidate PR using fresh public evidence
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVIEW_BASE: experiment/instagram-auto-publish-plan-b
+          REQUESTED_PR: ${{ inputs.candidate_pr }}
+          ROLLBACK: ${{ inputs.rollback }}
+        run: |
+          if [[ "$ROLLBACK" == true && "$SUSHIRO_INSTAGRAM_RELEASE_MODE" != supervised ]]; then
+            echo "::error::Rollback requires the supervised release mode and its reviewer approval."
+            exit 1
+          fi
+          mkdir -p .cache/input
+          if [[ "$ROLLBACK" == true ]]; then
+            python scripts/instagram_release.py rollback --output .cache/release --base-head "$GITHUB_SHA"
+          else
+            gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/pulls?state=open&base=$REVIEW_BASE&per_page=100" > .cache/input/open-prs.json
+            python scripts/instagram_candidate_queue.py order --input .cache/input/open-prs.json \
+              --repository "$GITHUB_REPOSITORY" --owner "$GITHUB_REPOSITORY_OWNER" --base "$REVIEW_BASE" \
+              > .cache/input/order.txt
+            if [[ -n "$REQUESTED_PR" && "$REQUESTED_PR" != 0 ]]; then
+              grep -Fx "$REQUESTED_PR" .cache/input/order.txt > .cache/input/selected.txt || exit 0
+              mv .cache/input/selected.txt .cache/input/order.txt
+            fi
+            entries=0
+            latest_candidate=""
+            while IFS= read -r pr; do
+              [[ "$pr" =~ ^[0-9]+$ ]] || continue
+              dir=".cache/input/pr-$pr"
+              mkdir -p "$dir"
+              gh api "repos/$GITHUB_REPOSITORY/pulls/$pr" > "$dir/pr.json" || continue
+              [[ -n "$(python scripts/instagram_candidate_queue.py order --input "$dir/pr.json" --repository "$GITHUB_REPOSITORY" --owner "$GITHUB_REPOSITORY_OWNER" --base "$REVIEW_BASE")" ]] || continue
+              candidate=$(jq -r .head.sha "$dir/pr.json")
+              base=$(jq -r .base.sha "$dir/pr.json")
+              if ! git fetch --no-tags origin "refs/heads/$REVIEW_BASE"; then
+                echo "Could not fetch review base for PR #$pr; continuing queue."
+                continue
+              fi
+              if ! git fetch --no-tags origin "refs/pull/$pr/head:refs/remotes/origin/release-candidate-$pr"; then
+                echo "Could not fetch PR #$pr; continuing queue."
+                continue
+              fi
+              if [[ "$(git rev-parse "refs/remotes/origin/release-candidate-$pr" 2>/dev/null)" != "$candidate" ]] || \
+                 ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+                echo "PR #$pr head or base changed during collection; continuing queue."
+                continue
+              fi
+              changed_files=$(git diff --name-only "$base...$candidate" 2>/dev/null) || continue
+              if [[ "$changed_files" != "data/instagram_candidates.json" ]]; then
+                echo "PR #$pr changes files outside the candidate report; continuing queue."
+                continue
+              fi
+              candidate_size=$(git cat-file -s "$candidate:data/instagram_candidates.json" 2>/dev/null) || continue
+              if [[ "$candidate_size" -gt 2097152 ]]; then
+                echo "PR #$pr candidate report exceeds the size limit; continuing queue."
+                continue
+              fi
+              if ! git show "$candidate:data/instagram_candidates.json" > "$dir/candidates.json"; then
+                echo "Could not read PR #$pr candidate report; continuing queue."
+                continue
+              fi
+              if ! python -c "import json,sys; sys.path.insert(0,'scripts'); from local_instagram_bridge import validate_review_submission; validate_review_submission(json.load(open(sys.argv[1], encoding='utf-8')))" "$dir/candidates.json"; then
+                echo "PR #$pr candidate report failed schema validation; continuing queue."
+                continue
+              fi
+              python - "$dir/entry.json" "$dir/candidates.json" "$pr" "$candidate" "$(jq -r .created_at "$dir/pr.json")" "$(jq -r .updated_at "$dir/pr.json")" <<'PY'
+          import json, sys
+          from pathlib import Path
+          out, candidate, number, head, created, updated = sys.argv[1:]
+          row = {"pullRequest": int(number), "headSha": head, "createdAt": created,
+                 "updatedAt": updated, "document": json.loads(Path(candidate).read_text(encoding="utf-8"))}
+          Path(out).write_text(json.dumps(row, ensure_ascii=False) + "\n", encoding="utf-8")
+          PY
+              latest_candidate="$candidate"
+              entries=$((entries + 1))
+            done < .cache/input/order.txt
+            [[ "$entries" -gt 0 ]] || exit 0
+            python - <<'PY'
+          import json
+          from pathlib import Path
+          rows = [json.loads(path.read_text(encoding="utf-8"))
+                  for path in sorted(Path(".cache/input").glob("pr-*/entry.json"))]
+          Path(".cache/input/queue.json").write_text(json.dumps(rows, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          PY
+            python scripts/instagram_candidate_queue.py aggregate --input .cache/input/queue.json --output .cache/input/candidates.json
+            python scripts/instagram_release.py release --input .cache/input/candidates.json --output .cache/release \
+              --candidate-head "$latest_candidate" --base-head "$GITHUB_SHA"
+            jq -e '.diff.wouldChangePromotions' .cache/release/data/instagram_release_audit.json || exit 0
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - name: Open generated-data PR with an ephemeral, repository-scoped token
+        if: steps.plan.outputs.ready == 'true'
+        id: proposal
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(git ls-remote origin refs/heads/master | cut -f1)" = "$GITHUB_SHA"
+          branch="automation/instagram-release-$GITHUB_RUN_ID"
+          python scripts/instagram_release.py propose --bundle .cache/release --branch "$branch" > .cache/release/proposal.json
+          echo "pr=$(jq -r .number .cache/release/proposal.json)" >> "$GITHUB_OUTPUT"
+          echo "head=$(jq -r .headSha .cache/release/proposal.json)" >> "$GITHUB_OUTPUT"
+          echo "branch=$(jq -r .branch .cache/release/proposal.json)" >> "$GITHUB_OUTPUT"
+      - name: Dispatch shared exact-head validation from master
+        if: steps.proposal.outputs.pr != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ steps.proposal.outputs.pr }}
+          HEAD_SHA: ${{ steps.proposal.outputs.head }}
+          REQUEST_ID: instagram-${{ github.run_id }}
+        run: |
+          gh workflow run validate-menu-head.yml --ref master \
+            -f pull_request_number="$PR" -f expected_sha="$HEAD_SHA" -f request_id="$REQUEST_ID"
+      - name: Require shared commit statuses and current release protections
+        if: steps.proposal.outputs.pr != ''
+        id: merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CONTROL_TOKEN: ${{ secrets.SUSHIRO_RELEASE_CONTROLS_TOKEN }}
+          RELEASE_MODE: ${{ inputs.release_mode || vars.SUSHIRO_INSTAGRAM_RELEASE_MODE || 'supervised' }}
+          PR: ${{ steps.proposal.outputs.pr }}
+          HEAD_SHA: ${{ steps.proposal.outputs.head }}
+          REQUEST_ID: instagram-${{ github.run_id }}
+        run: |
+          set +x
+          set -euo pipefail
+          success=false
+          for attempt in $(seq 1 45); do
+            runs=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/validate-menu-head.yml/runs" -f event=workflow_dispatch -f branch=master -f per_page=100)
+            run=$(python -c 'import json,sys; sys.path.insert(0,"scripts"); from instagram_release import shared_validation_run; row=shared_validation_run(json.load(sys.stdin), pr=int(sys.argv[1]), head=sys.argv[2], request_id=sys.argv[3], master_head=sys.argv[4]); print(json.dumps(row) if row else "")' "$PR" "$HEAD_SHA" "$REQUEST_ID" "$GITHUB_SHA" <<< "$runs")
+            if [[ -n "$run" ]]; then
+              run_id=$(jq -r .id <<< "$run")
+              if [[ "$(jq -r .status <<< "$run")" == completed && "$(jq -r .conclusion <<< "$run")" == success && "$(jq -r .head_sha <<< "$run")" == "$GITHUB_SHA" ]]; then
+                run_url=$(jq -r .html_url <<< "$run")
+                statuses=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/status")
+                if python -c 'import json,sys; sys.path.insert(0,"scripts"); from instagram_release import verify_shared_validation_statuses; verify_shared_validation_statuses(json.load(sys.stdin), sys.argv[1], sys.argv[2])' "$HEAD_SHA" "$run_url" <<< "$statuses" 2>/dev/null; then
+                  success=true
+                  break
+                fi
+              fi
+            fi
+            sleep 15
+          done
+          [[ "$success" == true ]]
+          test "$(gh run view "$run_id" --json headSha --jq .headSha)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin refs/heads/master | cut -f1)" = "$GITHUB_SHA"
+          test "$(gh pr view "$PR" --json headRefOid --jq .headRefOid)" = "$HEAD_SHA"
+          [[ -n "$CONTROL_TOKEN" ]]
+          if [[ "$RELEASE_MODE" == unattended ]]; then ENVIRONMENT=instagram-autopublish-unattended; else ENVIRONMENT=instagram-autopublish; fi
+          if ! GH_TOKEN="$CONTROL_TOKEN" gh api "repos/$GITHUB_REPOSITORY/branches/master/protection" > .cache/release-controls/branch.json; then printf 'null\n' > .cache/release-controls/branch.json; fi
+          if ! gh api "repos/$GITHUB_REPOSITORY/environments/$ENVIRONMENT" > .cache/release-controls/environment.json; then printf 'null\n' > .cache/release-controls/environment.json; fi
+          if ! gh api "repos/$GITHUB_REPOSITORY/environments/$ENVIRONMENT/deployment-branch-policies" > .cache/release-controls/branches.json; then printf 'null\n' > .cache/release-controls/branches.json; fi
+          GH_TOKEN="$CONTROL_TOKEN" gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/variables?per_page=30" \
+            | jq '[.[] | .variables[] | {key: .name, value: .value}] | from_entries' \
+            > .cache/release-controls/repo-vars.json
+          python scripts/instagram_release.py check-controls \
+            --branch-protection .cache/release-controls/branch.json \
+            --environment-json .cache/release-controls/environment.json \
+            --branch-policies .cache/release-controls/branches.json \
+            --release-mode "$RELEASE_MODE" \
+            --repo-vars-json .cache/release-controls/repo-vars.json \
+            --policy data/instagram_autopublish_policy.json
+          gh pr merge "$PR" --squash --match-head-commit "$HEAD_SHA"
+          merged=$(gh pr view "$PR" --json state,mergeCommit --jq 'select(.state == "MERGED") | .mergeCommit.oid')
+          [[ "$merged" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git ls-remote origin refs/heads/master | cut -f1)" = "$merged"
+          echo "merged_sha=$merged" >> "$GITHUB_OUTPUT"
+          jq -n --arg head "$HEAD_SHA" --arg merge "$merged" --arg ci "$run" --arg pr "$PR" \
+            '{verifiedHead:$head,merge:$merge,ciRun:$ci,pr:$pr}' > .cache/release/merge-receipt.json
+
+      - name: Dispatch Pages for the exact Instagram merge revision
+        if: steps.merge.outputs.merged_sha != ''
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MERGED_SHA: ${{ steps.merge.outputs.merged_sha }}
+          REQUEST_ID: instagram-${{ github.run_id }}
+        run: |
+          gh workflow run deploy.yml --ref master -f expected_sha="$MERGED_SHA" -f request_id="$REQUEST_ID"
+          echo "deployment_sha=$MERGED_SHA" >> "$GITHUB_OUTPUT"
+          echo "deployment_request=$REQUEST_ID" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: instagram-release-audit
+          path: .cache/release
+          include-hidden-files: true
+          if-no-files-found: ignore
+
+  wait-for-pages:
+    needs: release
+    if: needs.release.outputs.deployment_sha != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Wait outside the publisher lock and verify persisted Pages readback
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVISION: ${{ needs.release.outputs.deployment_sha }}
+          REQUEST_ID: ${{ needs.release.outputs.deployment_request }}
+        run: >-
+          python scripts/instagram_release.py wait-pages
+          --repository "$GITHUB_REPOSITORY"
+          --revision "$REVISION"
+          --request-id "$REQUEST_ID"
+          --output pages-wait
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: instagram-pages-verification-${{ github.run_id }}
+          path: pages-wait/pages-verification.json
+          if-no-files-found: error

@@ -38,10 +38,12 @@ PUBLIC_INDEX_FEED_URL = "https://www.bing.com/search?" + urlencode({
 FETCH_ATTEMPTS = 2
 MAX_DISCOVERED_POSTS = 24
 OVERLAP_DAYS = 7
+KNOWN_POST_REFRESH_HOURS = 12
+EXTRACTION_VERSION = "instagram-caption-v3"
 HONG_KONG_TZ = timezone(timedelta(hours=8), "Asia/Hong_Kong")
 
-POST_PATH_RE = re.compile(r"^/(p|reel|tv)/([^/?#]+)/?$", re.IGNORECASE)
-OWNER_POST_PATH_RE = re.compile(r"^/([^/?#]+)/((?:p|reel|tv))/([^/?#]+)/?$", re.IGNORECASE)
+POST_PATH_RE = re.compile(r"^/(p|reel|tv)/([A-Za-z0-9_-]{1,32})/?$", re.IGNORECASE)
+OWNER_POST_PATH_RE = re.compile(r"^/([^/?#]+)/((?:p|reel|tv))/([A-Za-z0-9_-]{1,32})/?$", re.IGNORECASE)
 HKD_PRICE_RE = re.compile(r"(?:HK\s*\$|HKD)\s*(\d+(?:\.\d+)?)", re.IGNORECASE)
 CAPTION_PRICE_RE = re.compile(r"(?P<marker>HK\s*\$|HKD|\$)\s*(?P<amount>\d+(?:\.\d+)?)", re.IGNORECASE)
 AMBIGUOUS_PRICE_RE = re.compile(r"(?:^|[^A-Za-z])\$\s*\d+(?:\.\d+)?")
@@ -95,9 +97,21 @@ def canonical_post_id(post_url: str) -> str:
     return parts[1] if len(parts) == 2 else ""
 
 
+def caption_body(caption: str) -> str:
+    return re.sub(
+        r"^(?:(?:[\d,.]+ likes?(?:, [\d,.]+ comments?)? - )?)@?sushiro\.hk\s+(?:建立於|on)\s+[^:]+:\s*",
+        "", normalize(caption), count=1, flags=re.IGNORECASE,
+    )
+
+
 def content_fingerprint(caption: str, image_urls: list[str]) -> str:
+    # Public OG descriptions include changing engagement counters. CDN
+    # signatures and edge servers also rotate without a media edit.
+    body = caption_body(caption)
+    media = {parsed.path if (parsed.hostname or "").endswith(".cdninstagram.com") else url
+             for url in image_urls if (parsed := urlparse(url))}
     payload = json.dumps(
-        {"caption": normalize(caption), "imageUrls": sorted(set(image_urls))},
+        {"caption": body, "imageUrls": sorted(media)},
         ensure_ascii=False,
         sort_keys=True,
         separators=(",", ":"),
@@ -155,12 +169,12 @@ class PublicPageParser(HTMLParser):
 def parse_public_page(page: str, base_url: str) -> dict[str, object]:
     parser = PublicPageParser()
     parser.feed(page)
-    post_urls = sorted(
-        {
+    post_urls = list(
+        dict.fromkeys(
             post_url
             for link in parser.links
             if (post_url := canonical_post_url(link, base_url)) is not None
-        }
+        )
     )
     image_urls = sorted({urljoin(base_url, image) for image in parser.images if image.strip()})
     return {
@@ -226,6 +240,64 @@ def indexed_post_owner_confirmed(metadata: dict[str, str]) -> bool:
     return False
 
 
+def extract_author_evidence(metadata: dict[str, str]) -> dict[str, str] | None:
+    """Return a minimal public metadata citation proving the post author."""
+    for field in ("article:author", "author", "og:title", "og:description"):
+        value = normalize(metadata.get(field, ""))[:500]
+        if not value:
+            continue
+        if field in {"article:author", "author"} and value.casefold().strip(" @/") == "sushiro.hk":
+            return {
+                "account": "sushiro.hk",
+                "sourceField": field,
+                "evidenceText": value[:100],
+                "confidence": "high",
+            }
+        if field == "og:description" and not re.match(
+            r"^(?:[\d,.]+ likes?(?:, [\d,.]+ comments?)? - )?@?sushiro\.hk\s+(?:建立於|created|on\s+instagram)",
+            value, re.IGNORECASE,
+        ):
+            continue
+        match = re.search(
+            r"(?:^|[-–—]\s*|\()@?sushiro\.hk\s*(?:\)|\s+(?:建立於|created|on\s+instagram)\b)",
+            value,
+            re.IGNORECASE,
+        )
+        if match:
+            return {
+                "account": "sushiro.hk",
+                "sourceField": field,
+                "evidenceText": normalize(match.group(0)).strip(" -–—()")[:100],
+                "confidence": "high",
+            }
+    return None
+
+
+def caption_branch_evidence(caption: str) -> dict[str, str]:
+    # "All branches ... except X" is NOT a universal-availability claim.
+    # Check exclusions across the full caption before matching an earlier
+    # "全線分店" phrase (the exception may occur much later).
+    excluded = re.search(r"除外|不適用|不包括|不包含|不含|恕不供應|恕不適用", caption)
+    restricted = re.search(r"只限|僅限|仅限|指定分店|分店限定|限定店舖|限定店铺", caption)
+    if excluded or restricted:
+        match = excluded or restricted
+        assert match is not None
+        result = {
+            "branchScope": "restricted",
+            "branchEvidenceText": normalize(caption[max(0, match.start() - 90) : match.end() + 100])[:240],
+        }
+        if excluded:
+            result["branchExclusions"] = [normalize(caption[max(0, excluded.start() - 90) : excluded.end() + 30])[:150]]
+        return result
+    all_hk = re.search(r"全港(?:各)?分店|全線(?:活動)?分店|全线(?:活动)?分店|全線門市|全线门市|全港門市", caption)
+    if all_hk:
+        evidence = normalize(caption[max(0, all_hk.start() - 20) : all_hk.end() + 60])[:140]
+        if "*" in evidence or "＊" in evidence:
+            return {"branchScope": "unknown", "branchEvidenceText": evidence}
+        return {"branchScope": "all-hk", "branchEvidenceText": evidence}
+    return {"branchScope": "unknown", "branchEvidenceText": ""}
+
+
 def fetch_public(url: str) -> str:
     request = Request(
         url,
@@ -237,6 +309,8 @@ def fetch_public(url: str) -> str:
         },
     )
     with urlopen(request, timeout=25) as response:
+        if canonical_post_url(url) == url and canonical_post_url(response.geturl()) != url:
+            raise ValueError("Public Instagram post redirected away from its canonical identity")
         return response.read().decode("utf-8", errors="strict")
 
 
@@ -398,7 +472,7 @@ def parse_sale_period(
     *,
     published_date: date | None,
     today: date | None,
-) -> tuple[str | None, str | None, bool]:
+) -> tuple[str | None, str | None, bool, str]:
     next_marker = SALE_PERIOD_RE.search(caption, marker.end())
     section_end = next_marker.start() if next_marker else len(caption)
     section_text = caption[marker.end() : section_end]
@@ -409,7 +483,7 @@ def parse_sale_period(
     )
     if not date_matches:
         local_text = section_text[: EMOJI_RE.search(section_text).start()] if EMOJI_RE.search(section_text) else section_text[:80]
-        return None, None, bool(re.search(r"售完即止|售罄|數量有限|数量有限", local_text))
+        return None, None, bool(re.search(r"售完即止|售罄|數量有限|数量有限", local_text)), normalize(section_text)[:180]
 
     first = date_matches[0]
     selected = first[2]
@@ -434,7 +508,8 @@ def parse_sale_period(
         supply_tail = supply_tail[: next_emoji.start()]
     else:
         supply_tail = supply_tail[:80]
-    return start_date, end_date, bool(re.search(r"售完即止|售罄|數量有限|数量有限", selected + supply_tail))
+    evidence_text = normalize(f"{selected} {supply_tail}")[:180]
+    return start_date, end_date, bool(re.search(r"售完即止|售罄|數量有限|数量有限", selected + supply_tail)), evidence_text
 
 
 def associate_sale_periods(
@@ -459,11 +534,18 @@ def associate_sale_periods(
                 today=today,
             )
             if (start_date or end_date) and not PROMOTION_SECTION_RE.search(date_tail) and len(date_tail) <= 160:
-                associations[0] = {
+                association: dict[str, object] = {
                     "startDate": start_date,
                     "endDate": end_date,
                     "dateConfidence": "explicit-section",
+                    "dateEvidenceText": normalize(date_tail)[:180],
                 }
+                if re.search(r"售完即止|售罄|數量有限|数量有限", date_tail):
+                    association["supplyCondition"] = "until-sold-out"
+                    association["availabilityEvidenceText"] = normalize(date_tail)[:180]
+                elif end_date:
+                    association["availabilityEvidenceText"] = normalize(date_tail)[:180]
+                associations[0] = association
         elif caption_dates:
             ambiguous_items.update(range(len(price_matches)))
             reasons.append("Dates appeared in a multi-item caption without item or promotion section markers; item dates were left unset for review.")
@@ -482,7 +564,7 @@ def associate_sale_periods(
         previous_has_section_boundary = bool(PROMOTION_SECTION_RE.search(previous_text))
         previous_is_item_context = bool(normalize(previous_text)) and not previous_has_section_boundary
 
-        start_date, end_date, until_sold_out = parse_sale_period(
+        start_date, end_date, until_sold_out, period_evidence = parse_sale_period(
             caption,
             marker,
             published_date=published_date,
@@ -536,6 +618,10 @@ def associate_sale_periods(
                 period["endDate"] = end_date
             if until_sold_out:
                 period["supplyCondition"] = "until-sold-out"
+                period["availabilityEvidenceText"] = period_evidence
+            elif end_date:
+                period["availabilityEvidenceText"] = period_evidence
+            period["dateEvidenceText"] = period_evidence
             period["dateConfidence"] = "explicit-section"
 
     return associations, ambiguous_items, reasons
@@ -543,6 +629,46 @@ def associate_sale_periods(
 
 def is_purchase_threshold_name(name: str) -> bool:
     return bool(re.search(r"消費滿|消费满|即可加購|即可加购|最多可加購|最多可加购", name))
+
+
+def campaign_footer(caption: str, published: date | None) -> dict[str, object]:
+    """Only a named, explicit footer can apply to every stand-alone price row."""
+    pattern = (
+        r"🔸\s*【(?P<label>[\u3400-\u9fff]{3,24})】\s*限定商品\s*"
+        r"(?P<date>\d{1,2}\s*月\s*\d{1,2}\s*日)(?:[（(][一二三四五六日][）)])?\s*起[，,]\s*"
+        r"(?P<branch>於全線分店有售)\s*🔸\s*(?P<stock>期間限定商品數量有限[，,]\s*售完即止)"
+        r'(?=\s*(?:🔸|[—═]|["。]|$))'
+    )
+    matches = list(re.finditer(pattern, caption))
+    if len(matches) != 1 or published is None or SALE_PERIOD_RE.search(caption):
+        return {}
+    match = matches[0]
+    if CAPTION_PRICE_RE.search(caption, match.end()):
+        return {}
+    if any(m.end() != match.end("date")
+           for m in CHINESE_DATE_RE.finditer(caption)) or ISO_DATE_RE.search(caption):
+        return {}
+    if caption_branch_evidence(caption)["branchScope"] != "all-hk":
+        return {}
+    start, end = parse_date_window(match["date"], published_date=published, today=published)
+    if not start or end or abs((date.fromisoformat(start) - published).days) > 30:
+        return {}
+    return {"campaignLabel": match["label"], "startDate": start, "endDate": None,
+            "dateConfidence": "explicit-section", "dateEvidenceText": match["date"],
+            "branchScope": "all-hk", "branchEvidenceText": match["branch"],
+            "supplyCondition": "until-sold-out", "availabilityEvidenceText": match["stock"],
+            "dateReviewRequired": False}
+
+
+def apply_campaign_evidence(item: dict, evidence: dict) -> dict:
+    if not evidence or item.get("priceEvidenceSource") != "caption":
+        return item
+    # Require a literal named price row, not a price from surrounding prose.
+    quote = str(item.get("priceEvidenceQuote", ""))
+    line = normalize(str(item.get("priceEvidenceText", "")))
+    if quote and re.search(re.escape(item["name"]) + r"\s*[｜|]\s*" + re.escape(quote) + r"$", line):
+        return {**item, **evidence}
+    return item
 
 
 def parse_caption_items(
@@ -561,7 +687,9 @@ def parse_caption_items(
         published_date=published_date,
         today=today,
     )
-    reasons.extend(date_reasons)
+    evidence = campaign_footer(caption, published_date)
+    if not evidence:
+        reasons.extend(date_reasons)
     for index, match in enumerate(price_matches):
         previous_price_end = price_matches[index - 1].end() if index else 0
         name = caption_item_name(caption, match, previous_price_end)
@@ -575,8 +703,13 @@ def parse_caption_items(
             "id": candidate_item_id(post_url, name),
             "name": name,
             "itemType": classify_item_type(name),
+            "foodCategory": "drink" if classify_item_type(name) == "drink" else "food",
             "purchaseCondition": classify_purchase_condition(name, caption),
             "dateReviewRequired": True,
+            "priceEvidenceSource": "caption",
+            "priceEvidenceQuote": match.group(0),
+            "priceEvidenceText": normalize(caption[max(0, match.start() - len(name) - 12) : match.end()])[:180],
+            **caption_branch_evidence(caption),
         }
         if index in sale_periods:
             item.update(sale_periods[index])
@@ -599,7 +732,7 @@ def parse_caption_items(
             item["priceConfidence"] = "ambiguous-currency"
             reasons.append("A price was present without an explicit HKD marker; its numeric value was not imported.")
         if not any(existing["name"] == name for existing in items):
-            items.append(item)
+            items.append(apply_campaign_evidence(item, evidence))
 
     if AMBIGUOUS_PRICE_RE.search(caption) and not CAPTION_PRICE_RE.search(caption):
         reasons.append("A price was present without an explicit HKD marker; its numeric value was not imported.")
@@ -755,6 +888,8 @@ def make_candidate(
         "postId": canonical_post_id(post_url),
         "contentFingerprint": content_fingerprint(caption, combined_image_urls),
         "extractionMethod": extraction_method,
+        "extractionVersion": EXTRACTION_VERSION,
+        "authorEvidence": extract_author_evidence(metadata),
         "status": status,
         "verificationStatus": "unverified",
         "reviewStatus": "review-only",
@@ -865,6 +1000,12 @@ def validate_scan_state(data: dict[str, object]) -> None:
         fingerprint = entry.get("contentFingerprint")
         if not isinstance(fingerprint, str) or not re.fullmatch(r"[0-9a-f]{64}", fingerprint):
             raise ValueError(f"Invalid Instagram content fingerprint: {post_id}")
+        last_fetched = entry.get("lastFetchedAt")
+        if last_fetched is not None:
+            try:
+                datetime.fromisoformat(str(last_fetched))
+            except ValueError as exc:
+                raise ValueError(f"Invalid Instagram post fetch timestamp: {post_id}") from exc
 
 
 def write_scan_state(path: Path, state: dict[str, object]) -> None:
@@ -890,13 +1031,32 @@ def should_process_post(
 ) -> bool:
     if not previous_fingerprint or previous_fingerprint != current_fingerprint:
         return True
-    if not previous_successful_scan or not published_date:
+    if not previous_successful_scan:
         return True
+    if not published_date:
+        # Unknown publication dates cannot be overlap-filtered. A stable
+        # fingerprint still proves that this already-seen page is unchanged.
+        return False
     try:
         previous_date = datetime.fromisoformat(previous_successful_scan).date()
     except ValueError:
         return True
     return published_date >= previous_date - timedelta(days=OVERLAP_DAYS)
+
+
+def should_defer_known_post_refresh(last_fetched_at: str | None, now: datetime) -> bool:
+    """Throttle repeat post-page reads while profile discovery remains frequent."""
+    if not isinstance(last_fetched_at, str):
+        return False
+    try:
+        previous = datetime.fromisoformat(last_fetched_at)
+    except ValueError:
+        return False
+    if previous.tzinfo is None:
+        previous = previous.replace(tzinfo=HONG_KONG_TZ)
+    current = now if now.tzinfo else now.replace(tzinfo=HONG_KONG_TZ)
+    age = current - previous.astimezone(current.tzinfo)
+    return timedelta(0) <= age < timedelta(hours=KNOWN_POST_REFRESH_HOURS)
 
 
 def merge_items(old_items: object, new_items: object) -> list[dict[str, object]]:
@@ -1077,7 +1237,9 @@ def machine_readable_report(data: dict[str, object], generated_at: str) -> dict[
             }
             for field in (
                 "price", "priceText", "startDate", "endDate", "supplyCondition", "existingMenuId",
-                "dateConfidence", "dateReviewRequired", "dateReviewReason",
+                "foodCategory", "dateConfidence", "dateEvidenceText", "availabilityEvidenceText",
+                "dateReviewRequired", "dateReviewReason", "priceEvidenceSource", "priceEvidenceQuote",
+                "priceEvidenceText", "branchScope", "branchEvidenceText", "branchExclusions",
             ):
                 if field in item:
                     compact_item[field] = item[field]
@@ -1088,6 +1250,10 @@ def machine_readable_report(data: dict[str, object], generated_at: str) -> dict[
                 "url": post.get("url"),
                 "contentFingerprint": post.get("contentFingerprint"),
                 "extractionMethod": post.get("extractionMethod"),
+                "extractionVersion": post.get("extractionVersion"),
+                "authorEvidence": post.get("authorEvidence"),
+                "observedAt": post.get("observedAt"),
+                "discoverySources": post.get("discoverySources", []),
                 "publishedAt": post.get("publishedAt"),
                 "status": post.get("status"),
                 "reviewStatus": post.get("reviewStatus", "review-only"),
@@ -1108,7 +1274,11 @@ def machine_readable_report(data: dict[str, object], generated_at: str) -> dict[
         "profileFetchStatus": data.get("profileFetchStatus"),
         "postDiscoveryStatus": data.get("postDiscoveryStatus"),
         "sourceStatus": data.get("sourceStatus"),
+        "discoveryComplete": data.get("discoveryComplete", False),
+        "discoveryCoverage": data.get("discoveryCoverage", "public-html-best-effort-not-exhaustive"),
+        "sourceFailures": data.get("sourceFailures", []),
         "discoverySourceCounts": data.get("discoverySourceCounts", {}),
+        "attempt": data.get("attempt", {}),
         "postCount": len(posts),
         "reviewOnly": True,
         "limitations": data.get("limitations", []),
@@ -1119,7 +1289,9 @@ def machine_readable_report(data: dict[str, object], generated_at: str) -> dict[
 def write_machine_report(path: Path, data: dict[str, object], generated_at: str) -> None:
     report = machine_readable_report(data, generated_at)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    pending = path.with_suffix(path.suffix + ".tmp")
+    pending.write_text(json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    pending.replace(path)
 
 
 def detect(
@@ -1152,26 +1324,33 @@ def detect(
     profile_fetch_status = "success"
     automatic_post_urls: list[str] = []
     fallback_post_sources: dict[str, set[str]] = {}
+    fallback_source_failures: list[str] = []
+    verified_post_ids: set[str] = set()
+    post_failures: dict[str, str] = {}
+    source_errors: dict[str, str] = {}
     post_fetch_failed = False
     manual_fetch_failed = False
     discovery_incomplete = False
+    post_pages_fetched = 0
+    cached_post_pages = 0
+    existing_by_url = {
+        row.get("url"): row for row in existing.get("posts", [])
+        if isinstance(row, dict) and isinstance(row.get("url"), str)
+    }
+    clock = now or datetime.now(HONG_KONG_TZ)
 
     try:
         profile_page = fetcher(profile_url)
     except Exception as exc:
         profile_fetch_status = "unavailable"
+        source_errors["instagram-profile"] = str(exc)
         limitations.append("Instagram public profile was not accessible; existing candidates were preserved.")
         print(f"Instagram profile unavailable: {exc}", file=sys.stderr)
         profile_data = {"metadata": {}, "postUrls": [], "imageUrls": []}
     else:
         profile_data = parse_public_page(profile_page, profile_url)
         all_automatic_post_urls = profile_data["postUrls"] if isinstance(profile_data["postUrls"], list) else []
-        automatic_post_urls = all_automatic_post_urls[:MAX_DISCOVERED_POSTS]
-        if len(all_automatic_post_urls) > MAX_DISCOVERED_POSTS:
-            discovery_incomplete = True
-            limitations.append(
-                f"The public profile exposed {len(all_automatic_post_urls)} post links; processed the first {MAX_DISCOVERED_POSTS} in stable canonical URL order, so the scan was incomplete."
-            )
+        automatic_post_urls = all_automatic_post_urls
         if not automatic_post_urls:
             discovery_incomplete = True
             limitations.append(
@@ -1197,27 +1376,51 @@ def detect(
             for discovered_url in source_posts:
                 fallback_post_sources.setdefault(discovered_url, set()).add(source_name)
         except Exception as exc:
+            fallback_source_failures.append(source_name)
+            source_errors[source_name] = str(exc)
+            discovery_incomplete = True
             limitations.append(f"{source_name} was unavailable; fallback coverage is incomplete.")
             print(f"Instagram fallback unavailable ({source_name}): {exc}", file=sys.stderr)
 
-    all_discovered_post_urls = sorted(set(automatic_post_urls) | set(fallback_post_sources))
+    # Deduplicate by shortcode (e.g. /p/ and /reel/ may refer to the
+    # same post). Prefer profile links and unseen IDs in source order.
+    by_id = {}
+    for url in [*automatic_post_urls, *fallback_post_sources]:
+        by_id.setdefault(canonical_post_id(url), url)
+    all_discovered_post_urls = sorted(
+        by_id.values(), key=lambda url: canonical_post_id(url) in discovered_posts
+    )
+    selected_urls = all_discovered_post_urls[:MAX_DISCOVERED_POSTS]
     if len(all_discovered_post_urls) > MAX_DISCOVERED_POSTS:
         discovery_incomplete = True
         limitations.append(
-            f"Combined public sources exposed {len(all_discovered_post_urls)} post URLs; "
-            f"only the first {MAX_DISCOVERED_POSTS} canonical URLs were processed."
+            f"Public sources exposed {len(all_discovered_post_urls)} post links; "
+            f"processed {MAX_DISCOVERED_POSTS} in profile/source order with unseen IDs first."
         )
-    for post_url in all_discovered_post_urls[:MAX_DISCOVERED_POSTS]:
+    for post_url in selected_urls:
+        post_id = canonical_post_id(post_url)
+        previous_entry = discovered_posts.get(post_id) if isinstance(discovered_posts.get(post_id), dict) else {}
+        cached_candidate = existing_by_url.get(post_url)
+        if (isinstance(cached_candidate, dict) and cached_candidate.get("authorEvidence")
+                and should_defer_known_post_refresh(previous_entry.get("lastFetchedAt"), clock)):
+            verified_post_ids.add(post_id)
+            cached_post_pages += 1
+            previous_entry["lastSeenAt"] = attempt_at
+            discovered_posts[post_id] = previous_entry
+            continue
+        post_pages_fetched += 1
         try:
             post_page = fetcher(post_url)
         except Exception as exc:
             post_fetch_failed = True
+            post_failures[canonical_post_id(post_url)] = str(exc)
             print(f"Instagram post unavailable ({post_url}): {exc}", file=sys.stderr)
             current_posts[post_url] = unavailable_candidate(post_url)
             continue
         post_data = parse_public_page(post_page, post_url)
         if not has_usable_post_metadata(post_url, post_data):
             post_fetch_failed = True
+            post_failures[canonical_post_id(post_url)] = "HTTP response lacked usable public post metadata"
             limitations.append(
                 f"Public post {canonical_post_id(post_url)} returned HTTP content without usable public metadata; the checkpoint was not advanced."
             )
@@ -1235,6 +1438,7 @@ def detect(
             and "official-website-link" not in sources
             and not indexed_post_owner_confirmed(metadata)
         ):
+            post_failures[canonical_post_id(post_url)] = "Missing owner evidence on indexed post"
             limitations.append(
                 f"Search-index post {canonical_post_id(post_url)} had no verified @sushiro.hk "
                 "owner evidence; ignored."
@@ -1246,7 +1450,16 @@ def detect(
             post_data["imageUrls"] if isinstance(post_data["imageUrls"], list) else [],
             today=today,
         )
+        candidate["observedAt"] = attempt_at
+        candidate["discoverySources"] = sorted(
+            (["instagram-profile"] if post_url in automatic_post_urls else [])
+            + list(fallback_post_sources.get(post_url, set()))
+        )
         post_id = canonical_post_id(post_url)
+        if candidate["authorEvidence"] is not None:
+            verified_post_ids.add(post_id)
+        else:
+            post_failures[post_id] = "Missing direct author metadata; ineligible for Windows submission"
         fingerprint = candidate.get("contentFingerprint")
         previous_entry = discovered_posts.get(post_id) if isinstance(discovered_posts.get(post_id), dict) else None
         should_process = should_process_post(
@@ -1261,8 +1474,16 @@ def detect(
             "publishedAt": candidate.get("publishedAt"),
             "contentFingerprint": fingerprint,
             "lastSeenAt": attempt_at,
+            "lastFetchedAt": attempt_at,
         }
-        if should_process or post_url not in existing_urls:
+        if (
+            post_url not in existing_urls
+            or (should_process and (not previous_entry or previous_entry.get("contentFingerprint") != fingerprint))
+            or (post_id in verified_post_ids and not any(
+                row.get("url") == post_url and row.get("authorEvidence")
+                for row in existing.get("posts", []) if isinstance(row, dict)
+            ))
+        ):
             current_posts[post_url] = candidate
 
     for raw_manual_post in source_data.get("posts", []):
@@ -1304,8 +1525,15 @@ def detect(
             }
 
     for candidate in current_posts.values():
+        candidate.setdefault("observedAt", attempt_at)
+        candidate.setdefault("extractionVersion", EXTRACTION_VERSION)
+        candidate.setdefault("discoverySources", ["manual-source"])
         annotate_existing_menu_matches(candidate, existing_menu_ids)
     posts = merge_posts(existing.get("posts"), list(current_posts.values()))
+    if cached_post_pages:
+        limitations.append(
+            f"Reused {cached_post_pages} previously verified post page(s); known post pages refresh at most once every {KNOWN_POST_REFRESH_HOURS} hours."
+        )
     if profile_fetch_status == "unavailable" and all_discovered_post_urls:
         source_status = "partial"
         post_discovery_status = "partial"
@@ -1316,6 +1544,9 @@ def detect(
         source_status = "partial"
         post_discovery_status = "partial"
         limitations.append("One or more discovered public post pages could not be fetched or had unusable public metadata; those candidates remain review-only.")
+    elif fallback_source_failures:
+        source_status = "partial" if all_discovered_post_urls else "unavailable"
+        post_discovery_status = "partial" if all_discovered_post_urls else "unavailable"
     elif discovery_incomplete and all_discovered_post_urls:
         source_status = "partial"
         post_discovery_status = "partial"
@@ -1339,6 +1570,7 @@ def detect(
         and bool(automatic_post_urls)
         and not discovery_incomplete
         and not post_fetch_failed
+        and not fallback_source_failures
     )
     if automatic_scan_successful:
         scan_state["lastSuccessfulScanAt"] = attempt_at
@@ -1353,25 +1585,44 @@ def detect(
         "profileFetchStatus": profile_fetch_status,
         "postDiscoveryStatus": post_discovery_status,
         "sourceStatus": source_status,
+        "discoveryComplete": automatic_scan_successful,
+        "discoveryCoverage": "public-html-best-effort-not-exhaustive",
+        "sourceFailures": sorted(set(fallback_source_failures)),
         "discoverySourceCounts": {
             "instagramProfileAnchors": len(automatic_post_urls),
             "officialWebsiteLinks": sum("official-website-link" in sources for sources in fallback_post_sources.values()),
             "publicSearchRssLinks": sum("public-search-rss" in sources for sources in fallback_post_sources.values()),
         },
+        "attempt": {
+            "linksDiscovered": len(all_discovered_post_urls),
+            "postsAttempted": len(selected_urls),
+            "postPagesFetched": post_pages_fetched,
+            "cachedPostPages": cached_post_pages,
+            "verifiedPublicPostIds": sorted(verified_post_ids),
+            "sourceErrors": source_errors,
+            "postFailures": post_failures,
+            "previousCompleteCheckpoint": previous_successful_scan,
+            "completeCheckpoint": scan_state.get("lastSuccessfulScanAt"),
+        },
         "requiresReview": True,
-        "limitations": sorted(set(limitations)),
+        "limitations": sorted(set(limitations + [
+            "Public HTML discovery covers only the links exposed by the accessible pages and does not prove account-wide post completeness."
+        ])),
         "posts": posts,
     }
     validate_candidates(report)
     if report_path is not None:
         write_machine_report(report_path, report, attempt_at)
-    write_scan_state(state_path, scan_state)
     # Operational diagnostics belong in the Actions artifact, not in a PR.
     # Only new or edited reviewable posts should change the tracked report.
     changed = posts != existing.get("posts", [])
     if changed:
         output_path.parent.mkdir(parents=True, exist_ok=True)
-        output_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        stored = {key: value for key, value in report.items() if key != "attempt"}
+        pending = output_path.with_suffix(output_path.suffix + ".tmp")
+        pending.write_text(json.dumps(stored, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        pending.replace(output_path)
+    write_scan_state(state_path, scan_state)
     return report, changed
 
 
@@ -1416,7 +1667,8 @@ def main() -> int:
         return 1
 
     print(
-        f"Instagram candidate detection completed: {len(report['posts'])} posts, "
+        f"Instagram candidate detection completed: {report['attempt']['postsAttempted']} attempted, "
+        f"{len(report['attempt']['verifiedPublicPostIds'])} author-confirmed, {len(report['posts'])} archived, "
         f"profile={report['profileFetchStatus']}, discovery={report['postDiscoveryStatus']}, "
         f"changed={'yes' if changed else 'no'}, state={args.state}, report={args.report or 'none'}"
     )

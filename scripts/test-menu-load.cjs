@@ -5,7 +5,8 @@ const path = require('node:path');
 const { test } = require('node:test');
 const vm = require('node:vm');
 
-const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const appDirectory = process.env.SUSHIRO_STAGE_DIR || path.join(__dirname, '..');
+const html = fs.readFileSync(path.join(appDirectory, 'index.html'), 'utf8');
 const script = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>'));
 const serviceWorkerSource = fs.readFileSync(path.join(__dirname, '..', 'service-worker.js'), 'utf8');
 
@@ -225,7 +226,7 @@ function assertReportedBill(app) {
 }
 
 test('bundled offline fallback matches the deployed menu for every item', () => {
-  const file = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'menu.json'), 'utf8'));
+  const file = JSON.parse(fs.readFileSync(path.join(appDirectory, 'menu.json'), 'utf8'));
   const app = startApp(savedOrder({}));
   assert.equal(JSON.stringify(app.run('FALLBACK_OTHER_ITEMS')), JSON.stringify(file.categories));
 });
@@ -833,4 +834,49 @@ test('the calculator self-test still passes with restored price resolution', () 
   const result = app.run('window.__selftest()');
   assert.equal(result.pass, true);
   assert.equal(Array.from(result.details).every(detail => detail.startsWith('✅')), true);
+});
+
+test('staged winter dishes keep their verified totals through offline reload and withdrawal', {
+  skip: !process.env.SUSHIRO_STAGE_DIR,
+}, async () => {
+  const staged = JSON.parse(fs.readFileSync(path.join(appDirectory, 'menu.json'), 'utf8'));
+  const category = '期間限定・冬日拖羅祭・2026-12-02';
+  const campaign = staged.categories[category] || [];
+  const promotions = JSON.parse(fs.readFileSync(path.join(appDirectory, 'data/promotions.json'), 'utf8'));
+  const audit = JSON.parse(fs.readFileSync(path.join(appDirectory, 'data/instagram_release_audit.json'), 'utf8'));
+  const promotion = promotions.promotions.find(item => item.category === category);
+  const asOf = audit.verifiedAt.slice(0, 10);
+  const campaignActive = promotion && promotion.verificationStatus === 'verified'
+    && promotion.startDate <= asOf && (!promotion.endDate || asOf <= promotion.endDate)
+    && (!promotion.withdrawal || promotion.withdrawal.effectiveDate > asOf);
+  const expected = campaignActive ? promotion.items
+    .filter(item => item.verificationStatus === 'verified'
+      && (!item.withdrawal || item.withdrawal.effectiveDate > asOf))
+    .map(({ id, name, price }) => ({ id, name, price })) : [];
+  assert.deepEqual(campaign, expected);
+  assert.equal(new Set(campaign.map(item => item.id)).size, campaign.length);
+  const goose = campaign.find(item => item.name === '炙燒焦糖鵝肝');
+  const shrimp = campaign.find(item => item.name === '柚子胡椒炸軟殼蝦天婦羅');
+  const selected = [goose, shrimp].filter(Boolean);
+  for (const item of campaign) {
+    if (selected.length === 2) break;
+    if (!selected.includes(item)) selected.push(item);
+  }
+  assert.ok(selected.length > 0, 'staging should expose at least one active winter item');
+  if (goose) assert.equal(goose.price, 17);
+  if (shrimp) assert.equal(shrimp.price, 25);
+  const app = startApp({ plates: {}, other: {}, modifications: [] });
+  await app.loadMenu(staged);
+  selected.forEach((item, index) => app.run(`changeOtherQty('${item.id}', ${index === 1 ? 2 : 1});`));
+  const subtotal = selected.reduce((sum, item, index) => sum + item.price * (index === 1 ? 2 : 1), 0);
+  const expectedBill = value => `$${value.toFixed(2)}`;
+  assert.equal(app.nodes.get('bill-subtotal').textContent, expectedBill(subtotal));
+  const offline = app.refresh();
+  await offline.failMenu();
+  assert.equal(offline.nodes.get('bill-total').textContent, expectedBill(subtotal * 1.1));
+  const after = JSON.parse(JSON.stringify(staged));
+  delete after.categories[category];
+  const restored = app.refresh();
+  await restored.loadMenu(after);
+  assert.equal(restored.nodes.get('bill-total').textContent, expectedBill(subtotal * 1.1));
 });

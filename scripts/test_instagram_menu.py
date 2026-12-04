@@ -20,6 +20,18 @@ JUJUTSU_CAPTION = (
 
 
 class InstagramParserTests(unittest.TestCase):
+    def test_all_branches_except_two_is_not_unrestricted(self):
+        caption = "壽司郎全線分店有售（灣仔英皇集團中心店、深水埗西九龍中心店除外）"
+        evidence = detector.caption_branch_evidence(caption)
+        self.assertEqual(evidence["branchScope"], "restricted")
+        self.assertIn("除外", evidence["branchEvidenceText"])
+        self.assertTrue(evidence["branchExclusions"])
+
+    def test_all_branches_without_exceptions_remains_all_hk(self):
+        evidence = detector.caption_branch_evidence("限定商品於全港各分店有售。")
+        self.assertEqual(evidence["branchScope"], "all-hk")
+        self.assertNotIn("branchExclusions", evidence)
+
     def test_owner_prefixed_public_profile_anchor_is_canonicalized(self):
         page = '<a href="/sushiro.hk/p/Dfn7uyiCgAt/">public post</a>'
         parsed = detector.parse_public_page(page, detector.PROFILE_URL)
@@ -239,6 +251,69 @@ class InstagramParserTests(unittest.TestCase):
 
 
 class InstagramSafetyTests(unittest.TestCase):
+    def test_known_post_refresh_throttle_is_twelve_hours_and_fail_open_for_bad_state(self):
+        now = datetime(2026, 12, 4, 12, tzinfo=detector.HONG_KONG_TZ)
+        recent = "2026-12-04T03:00:00+08:00"
+        old = "2026-12-04T00:00:00+08:00"
+        self.assertTrue(detector.should_defer_known_post_refresh(recent, now))
+        self.assertFalse(detector.should_defer_known_post_refresh(old, now))
+        self.assertFalse(detector.should_defer_known_post_refresh("bad-date", now))
+        self.assertFalse(detector.should_defer_known_post_refresh(None, now))
+
+    def test_frequent_profile_scan_reuses_verified_post_html_within_refresh_window(self):
+        url = "https://www.instagram.com/p/AUTO123/"
+        metadata = {
+            "og:description": "新菜式 HK$22",
+            "og:title": "Sushiro HK (@sushiro.hk) on Instagram",
+            "og:url": url,
+            "author": "sushiro.hk",
+            "article:published_time": "2026-12-03T12:00:00+08:00",
+        }
+        cached = detector.make_candidate(url, metadata, today=date(2026, 12, 4))
+        now = datetime(2026, 12, 4, 9, tzinfo=detector.HONG_KONG_TZ)
+        state_data = {
+            "schemaVersion": 1,
+            "lastAttemptAt": "2026-12-04T06:00:00+08:00",
+            "lastSuccessfulScanAt": "2026-12-04T06:00:00+08:00",
+            "discoveredPosts": {"AUTO123": {
+                "url": url, "publishedAt": cached["publishedAt"],
+                "contentFingerprint": cached["contentFingerprint"],
+                "lastSeenAt": "2026-12-04T06:00:00+08:00",
+                "lastFetchedAt": "2026-12-04T06:00:00+08:00",
+            }},
+        }
+        existing_document = {
+            "schemaVersion": 1, "account": "sushiro.hk", "profileUrl": detector.PROFILE_URL,
+            "sourceMethod": "public-html-best-effort", "profileFetchStatus": "success",
+            "postDiscoveryStatus": "found", "sourceStatus": "posts_found", "requiresReview": True,
+            "limitations": [], "posts": [cached],
+        }
+        calls = []
+
+        def fetch(url_to_fetch):
+            calls.append(url_to_fetch)
+            if url_to_fetch == detector.PROFILE_URL:
+                return '<a href="/sushiro.hk/p/AUTO123/">post</a>'
+            if url_to_fetch == detector.OFFICIAL_DISCOVERY_URL:
+                return "<html><body>no links</body></html>"
+            if url_to_fetch == detector.PUBLIC_INDEX_FEED_URL:
+                return "<rss><channel /></rss>"
+            raise AssertionError("A recently verified post page should be served from cache")
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            output, state, sources = root / "candidates.json", root / "state.json", root / "sources.json"
+            output.write_text(json.dumps(existing_document), encoding="utf-8")
+            state.write_text(json.dumps(state_data), encoding="utf-8")
+            sources.write_text(json.dumps({"schemaVersion": 1, "account": "sushiro.hk", "posts": []}), encoding="utf-8")
+            report, _ = detector.detect(output_path=output, state_path=state, sources_path=sources,
+                                        fetcher=fetch, today=now.date(), now=now)
+        self.assertIn(detector.PROFILE_URL, calls)
+        self.assertNotIn(url, calls)
+        self.assertEqual(report["attempt"]["postPagesFetched"], 0)
+        self.assertEqual(report["attempt"]["cachedPostPages"], 1)
+        self.assertTrue(report["discoveryComplete"])
+
     def test_unavailable_source_preserves_existing_candidates(self):
         existing = detector.make_candidate(
             POST_URL,
@@ -287,7 +362,13 @@ class InstagramSafetyTests(unittest.TestCase):
         post = '<meta property="og:description" content="新菜式 HK$22" />'
 
         def fake_fetch(url):
-            return profile if url == detector.PROFILE_URL else post
+            if url == detector.PROFILE_URL:
+                return profile
+            if url == detector.OFFICIAL_DISCOVERY_URL:
+                return "<html><body>No links</body></html>"
+            if url == detector.PUBLIC_INDEX_FEED_URL:
+                return "<rss><channel /></rss>"
+            return post
 
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "instagram_candidates.json"
@@ -311,7 +392,13 @@ class InstagramSafetyTests(unittest.TestCase):
         post = '<meta property="og:description" content="自動發現 HK$22" />'
 
         def fake_fetch(url):
-            return profile if url == detector.PROFILE_URL else post
+            if url == detector.PROFILE_URL:
+                return profile
+            if url == detector.OFFICIAL_DISCOVERY_URL:
+                return "<html><body>No links</body></html>"
+            if url == detector.PUBLIC_INDEX_FEED_URL:
+                return "<rss><channel /></rss>"
+            return post
 
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -374,7 +461,13 @@ class InstagramSafetyTests(unittest.TestCase):
         links = ''.join(f'<a href="/sushiro.hk/p/POST{index:02d}/">post</a>' for index in (3, 1, 2))
 
         def fake_fetch(url):
-            return links if url == detector.PROFILE_URL else '<meta property="og:description" content="菜式 HK$22" />'
+            if url == detector.PROFILE_URL:
+                return links
+            if url == detector.OFFICIAL_DISCOVERY_URL:
+                return "<html><body>No links</body></html>"
+            if url == detector.PUBLIC_INDEX_FEED_URL:
+                return "<rss><channel /></rss>"
+            return '<meta property="og:description" content="菜式 HK$22" />'
 
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -393,11 +486,11 @@ class InstagramSafetyTests(unittest.TestCase):
                 )
             saved_state = json.loads(state.read_text(encoding="utf-8"))
 
-        self.assertEqual([post["postId"] for post in report["posts"]], ["POST01", "POST02"])
+        self.assertEqual([post["postId"] for post in report["posts"]], ["POST01", "POST03"])
         self.assertEqual(report["sourceStatus"], "partial")
         self.assertEqual(report["postDiscoveryStatus"], "partial")
         self.assertIsNone(saved_state["lastSuccessfulScanAt"])
-        self.assertTrue(any("3 post links" in limitation and "stable canonical URL order" in limitation for limitation in report["limitations"]))
+        self.assertTrue(any("3 post links" in limitation and "unseen IDs first" in limitation for limitation in report["limitations"]))
 
     def test_machine_report_is_compact_and_contains_review_fields(self):
         candidate = detector.make_candidate(
@@ -547,12 +640,62 @@ class InstagramSafetyTests(unittest.TestCase):
         self.assertEqual(report["posts"], [])
         self.assertEqual(report["postDiscoveryStatus"], "none")
 
+    def test_fallback_source_failure_is_distinct_from_successful_empty_scan(self):
+        profile = '<a href="/sushiro.hk/p/PARTIAL123/">post</a>'
+
+        def fetch(url):
+            if url == detector.PROFILE_URL:
+                return profile
+            if url == detector.OFFICIAL_DISCOVERY_URL:
+                return "<html><body>No links</body></html>"
+            if url == detector.PUBLIC_INDEX_FEED_URL:
+                raise RuntimeError("public index unavailable")
+            return '<meta property="og:description" content="候選 HK$22" />'
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            report, _ = detector.detect(
+                output_path=root / "candidates.json",
+                state_path=root / "state.json",
+                sources_path=root / "missing-sources.json",
+                fetcher=fetch,
+                today=date(2026, 11, 17),
+                now=datetime(2026, 11, 17, 6, tzinfo=timezone(timedelta(hours=8))),
+            )
+            state = json.loads((root / "state.json").read_text(encoding="utf-8"))
+
+        self.assertEqual(report["postDiscoveryStatus"], "partial")
+        self.assertEqual(report["sourceFailures"], ["public-search-rss"])
+        self.assertFalse(report["discoveryComplete"])
+        self.assertIsNone(state["lastSuccessfulScanAt"])
+
+    def test_fingerprint_ignores_public_engagement_and_cdn_signature_rotation(self):
+        before = detector.content_fingerprint(
+            '1 likes - sushiro.hk on December 1, 2026: "Sushi HK$17"',
+            ["https://scontent-a.cdninstagram.com/sushi.jpg?token=1"],
+        )
+        after = detector.content_fingerprint(
+            '2 likes - sushiro.hk on December 1, 2026: "Sushi HK$17"',
+            ["https://scontent-b.cdninstagram.com/sushi.jpg?token=2"],
+        )
+        self.assertEqual(before, after)
+        self.assertNotEqual(before, detector.content_fingerprint(
+            '2 likes - sushiro.hk on December 1, 2026: "Sushi HK$22"',
+            ["https://scontent-b.cdninstagram.com/sushi.jpg?token=2"],
+        ))
+
     def test_no_new_posts_advances_success_checkpoint_without_candidate_churn(self):
         profile = '<a href="/sushiro.hk/p/STABLE123/">one</a>'
         post = '<meta property="og:description" content="穩定菜式 HK$22" />'
 
         def fake_fetch(url):
-            return profile if url == detector.PROFILE_URL else post
+            if url == detector.PROFILE_URL:
+                return profile
+            if url == detector.OFFICIAL_DISCOVERY_URL:
+                return "<html><body>No links</body></html>"
+            if url == detector.PUBLIC_INDEX_FEED_URL:
+                return "<rss><channel /></rss>"
+            return post
 
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -579,7 +722,13 @@ class InstagramSafetyTests(unittest.TestCase):
         current = {"caption": "舊菜式 HK$18"}
 
         def fake_fetch(url):
-            return profile if url == detector.PROFILE_URL else f'<meta property="og:description" content="{current["caption"]}" />'
+            if url == detector.PROFILE_URL:
+                return profile
+            if url == detector.OFFICIAL_DISCOVERY_URL:
+                return "<html><body>No links</body></html>"
+            if url == detector.PUBLIC_INDEX_FEED_URL:
+                return "<rss><channel /></rss>"
+            return f'<meta property="og:description" content="{current["caption"]}" />'
 
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -606,7 +755,13 @@ class InstagramSafetyTests(unittest.TestCase):
         post = '<meta property="og:description" content="保留菜式 HK$18" />'
 
         def good_fetch(url):
-            return profile if url == detector.PROFILE_URL else post
+                if url == detector.PROFILE_URL:
+                    return profile
+                if url == detector.OFFICIAL_DISCOVERY_URL:
+                    return "<html><body>No links</body></html>"
+                if url == detector.PUBLIC_INDEX_FEED_URL:
+                    return "<rss><channel /></rss>"
+                return post
 
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -618,7 +773,13 @@ class InstagramSafetyTests(unittest.TestCase):
             successful = json.loads(state.read_text(encoding="utf-8"))["lastSuccessfulScanAt"]
 
             def empty_fetch(url):
-                return "<html><body>profile loaded</body></html>"
+                if url == detector.PROFILE_URL:
+                    return "<html><body>profile loaded</body></html>"
+                if url == detector.OFFICIAL_DISCOVERY_URL:
+                    return "<html><body>No links</body></html>"
+                if url == detector.PUBLIC_INDEX_FEED_URL:
+                    return "<rss><channel /></rss>"
+                raise AssertionError(url)
 
             empty, _ = detector.detect(output_path=output, state_path=state, sources_path=sources, fetcher=empty_fetch, today=date(2026, 11, 18), now=datetime(2026, 11, 18, 6, tzinfo=timezone(timedelta(hours=8))))
             after_empty = json.loads(state.read_text(encoding="utf-8"))
@@ -626,6 +787,10 @@ class InstagramSafetyTests(unittest.TestCase):
             def failed_post_fetch(url):
                 if url == detector.PROFILE_URL:
                     return profile
+                if url == detector.OFFICIAL_DISCOVERY_URL:
+                    return "<html><body>No links</body></html>"
+                if url == detector.PUBLIC_INDEX_FEED_URL:
+                    return "<rss><channel /></rss>"
                 raise RuntimeError("post blocked")
 
             failed, _ = detector.detect(output_path=output, state_path=state, sources_path=sources, fetcher=failed_post_fetch, today=date(2026, 11, 19), now=datetime(2026, 11, 19, 6, tzinfo=timezone(timedelta(hours=8))))
@@ -639,7 +804,13 @@ class InstagramSafetyTests(unittest.TestCase):
         post = '<meta property="og:description" content="手動指定貼文 HK$18" />'
 
         def fake_fetch(url):
-            return "<html></html>" if url == detector.PROFILE_URL else post
+            if url == detector.PROFILE_URL:
+                return "<html></html>"
+            if url == detector.OFFICIAL_DISCOVERY_URL:
+                return "<html><body>No links</body></html>"
+            if url == detector.PUBLIC_INDEX_FEED_URL:
+                return "<rss><channel /></rss>"
+            return post
 
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "instagram_candidates.json"

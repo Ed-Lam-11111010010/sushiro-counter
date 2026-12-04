@@ -293,6 +293,12 @@ def validate_promotion_data(data: dict[str, object]) -> None:
             raise ValueError(f"Promotion {promotion_id} has no start date")
         if end_date is not None and end_date < start_date:
             raise ValueError(f"Promotion {promotion_id} ends before it starts")
+        if "lifecycle" in promotion and (
+            promotion.get("supplyCondition") != "until-sold-out"
+            or promotion["lifecycle"] != {"revalidationIntervalDays": 1}
+        ):
+            raise ValueError(f"Invalid stock lifecycle: {promotion_id}")
+        validate_withdrawal(promotion.get("withdrawal"), start_date, promotion_id)
         if not isinstance(items, list) or not items:
             raise ValueError(f"Promotion {promotion_id} has no items")
 
@@ -317,7 +323,26 @@ def validate_promotion_data(data: dict[str, object]) -> None:
             item_status = item.get("verificationStatus")
             if item_status not in valid_statuses:
                 raise ValueError(f"Invalid promotion item verification status: {item_id}")
+            validate_withdrawal(item.get("withdrawal"), start_date, item_id)
             item_ids.add(item_id)
+
+
+def validate_withdrawal(value: object, start: date | None, label: str) -> None:
+    if value is None:
+        return
+    if not isinstance(value, dict) or not all(
+        isinstance(value.get(key), str) and value[key].strip()
+        for key in ("effectiveDate", "sourceUrl", "reason")
+    ):
+        raise ValueError(f"Invalid withdrawal record: {label}")
+    effective = parse_iso_date(value["effectiveDate"], "withdrawal effectiveDate")
+    if not value["sourceUrl"].startswith("https://") or (start and effective < start):
+        raise ValueError(f"Invalid withdrawal evidence/date: {label}")
+
+
+def withdrawn(entry: dict, today: date) -> bool:
+    record = entry.get("withdrawal")
+    return isinstance(record, dict) and date.fromisoformat(record["effectiveDate"]) <= today
 
 
 def load_promotion_data() -> tuple[dict[str, object], bool]:
@@ -338,7 +363,7 @@ def load_promotion_data() -> tuple[dict[str, object], bool]:
 
 
 def promotion_is_active(promotion: dict[str, object], today: date) -> bool:
-    if promotion.get("verificationStatus") != "verified":
+    if promotion.get("verificationStatus") != "verified" or withdrawn(promotion, today):
         return False
     items = promotion.get("items")
     if not isinstance(items, list) or not any(
@@ -364,7 +389,7 @@ def active_promotion_categories(data: dict[str, object], today: date) -> dict[st
                 "price": item["price"],
             }
             for item in promotion["items"]
-            if isinstance(item, dict) and item.get("verificationStatus") == "verified"
+            if isinstance(item, dict) and item.get("verificationStatus") == "verified" and not withdrawn(item, today)
         ]
         if verified_items:
             categories[category] = verified_items
