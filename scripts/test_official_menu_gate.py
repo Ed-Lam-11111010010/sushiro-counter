@@ -5,10 +5,12 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import official_menu_gate as gate
+import github_integration_acceptance as integration
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,8 +38,8 @@ def pr_fixture(**overrides):
 
 def status_fixture(**overrides):
     statuses = [
-        {"id": 10, "context": "validate", "state": "success", "target_url": RUN_URL},
-        {"id": 11, "context": "validate-local-scanner-windows", "state": "success", "target_url": RUN_URL},
+        {"id": 10, "context": "menu-validation/ubuntu", "state": "success", "target_url": RUN_URL},
+        {"id": 11, "context": "menu-validation/windows", "state": "success", "target_url": RUN_URL},
     ]
     statuses.extend(overrides.pop("statuses", []))
     return {"sha": HEAD, "statuses": statuses, **overrides}
@@ -75,8 +77,8 @@ class OfficialMenuGateTests(unittest.TestCase):
     def test_stale_or_failed_status_cannot_authorize_merge(self):
         variants = [
             status_fixture(sha="c" * 40),
-            status_fixture(statuses=[{"id": 12, "context": "validate-local-scanner-windows", "state": "failure", "target_url": RUN_URL}]),
-            status_fixture(statuses=[{"id": 12, "context": "validate", "state": "success", "target_url": "https://example/old-run"}]),
+            status_fixture(statuses=[{"id": 12, "context": "menu-validation/windows", "state": "failure", "target_url": RUN_URL}]),
+            status_fixture(statuses=[{"id": 12, "context": "menu-validation/ubuntu", "state": "success", "target_url": "https://example/old-run"}]),
             {"sha": HEAD, "statuses": []},
         ]
         for statuses in variants:
@@ -101,6 +103,35 @@ class OfficialMenuGateTests(unittest.TestCase):
         ]
         self.assertEqual(gate.select_workflow_run(runs, title="the same")["databaseId"], 2)
         self.assertIsNone(gate.select_workflow_run(runs, title="missing"))
+
+    def test_live_acceptance_selector_uses_the_shared_dispatch_title_and_status_contexts(self):
+        expected = "a" * 40
+        title = integration.validation_title(27, expected, "instagram-acceptance")
+        runs = [{
+            "databaseId": 27, "event": "workflow_dispatch", "displayTitle": title,
+            "headSha": MASTER, "status": "completed", "conclusion": "success",
+            "url": RUN_URL, "createdAt": "2026-12-04T00:00:00Z",
+        }]
+        self.assertEqual(integration.select_validation_run(runs, title=title), runs[0])
+        configured = {
+            "required_status_checks": {
+                "strict": True,
+                "contexts": list(integration.STATUS_CONTEXTS),
+            }
+        }
+        self.assertEqual(integration.branch_protection_blockers(configured), [])
+        self.assertTrue(integration.branch_protection_blockers({
+            "required_status_checks": {"strict": True, "contexts": ["validate", "validate-local-scanner-windows"]}
+        }))
+
+    def test_live_acceptance_dispatch_targets_master_with_exact_pr_sha(self):
+        with patch.object(integration, "run_gh") as run:
+            integration.dispatch_validation(REPOSITORY, 27, HEAD, "instagram-acceptance")
+        args = run.call_args.args
+        self.assertEqual(args[:5], ("workflow", "run", "validate-menu-head.yml", "--repo", REPOSITORY))
+        self.assertIn("--ref", args)
+        self.assertIn("master", args)
+        self.assertIn(f"expected_sha={HEAD}", args)
 
     def test_actual_gh_run_list_fields_include_event_for_both_waiters(self):
         updater = (ROOT / ".github/workflows/update-menu.yml").read_text(encoding="utf-8")
@@ -139,8 +170,9 @@ class OfficialMenuGateTests(unittest.TestCase):
         self.assertIn("pull_request_target:", dispatch)
         self.assertIn("workflow_dispatch:", dispatch)
         self.assertIn("statuses: write", dispatch)
-        self.assertIn('"validate"', dispatch)
-        self.assertIn('"validate-local-scanner-windows"', dispatch)
+        self.assertIn('"menu-validation/ubuntu"', dispatch)
+        self.assertIn('"menu-validation/windows"', dispatch)
+        self.assertNotEqual(set(gate.STATUS_CONTEXTS), {"validate", "validate-local-scanner-windows"})
         self.assertIn("uses: ./.github/workflows/validate.yml", dispatch)
         self.assertIn("gh workflow run validate-menu-head.yml --ref master", updater)
         self.assertIn('expected_sha="$HEAD_SHA"', updater)

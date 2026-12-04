@@ -46,7 +46,7 @@ jobs:
           python-version: "3.x"
 
       - name: Validate updater syntax
-        run: python -m py_compile scripts/update_menu.py scripts/detect_instagram_menu.py scripts/official_menu_gate.py scripts/pages_release.py
+        run: python -m py_compile scripts/update_menu.py scripts/detect_instagram_menu.py scripts/official_menu_gate.py scripts/pages_release.py scripts/github_integration_acceptance.py
 
       - name: Validate menu data
         run: python scripts/update_menu.py --check
