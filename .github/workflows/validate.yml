@@ -18,22 +18,34 @@ on:
         description: Full commit SHA that the dispatched validation must check
         type: string
         required: true
+  workflow_call:
+    inputs:
+      expected_sha:
+        type: string
+        required: true
+      repository:
+        type: string
+        required: true
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
-      - name: Confirm the requested revision before running checks
-        if: github.event_name == 'workflow_dispatch'
-        env:
-          EXPECTED_SHA: ${{ inputs.expected_sha }}
-        run: test "$EXPECTED_SHA" = "$GITHUB_SHA"
-
-      - name: Check out repository
+      - name: Check out the exact requested revision
         uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.repository || github.event.pull_request.head.repo.full_name || github.repository }}
+          ref: ${{ inputs.expected_sha || github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Confirm checkout SHA
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha || github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -41,7 +53,7 @@ jobs:
           python-version: "3.x"
 
       - name: Validate updater syntax
-        run: python -m py_compile scripts/update_menu.py scripts/detect_instagram_menu.py scripts/instagram_autopublish.py scripts/instagram_candidate_queue.py scripts/local_instagram_bridge.py scripts/instagram_release.py
+        run: python -m py_compile scripts/update_menu.py scripts/detect_instagram_menu.py scripts/instagram_autopublish.py scripts/instagram_candidate_queue.py scripts/local_instagram_bridge.py scripts/instagram_release.py scripts/official_menu_gate.py scripts/pages_release.py scripts/github_integration_acceptance.py
 
       - name: Validate menu data
         run: python scripts/update_menu.py --check
@@ -66,6 +78,12 @@ jobs:
 
       - name: Test local Instagram Windows-to-GitHub review bridge (offline mocks)
         run: python -m unittest discover -s scripts -p 'test_local_instagram_bridge.py'
+
+      - name: Test official menu merge and status gates
+        run: python -m unittest discover -s scripts -p 'test_official_menu_gate.py'
+
+      - name: Test Pages artifact, readback and recovery
+        run: python -m unittest discover -s scripts -p 'test_pages_release.py'
 
       - name: Validate JSON metadata
         run: node -e "for (const file of ['menu.json','manifest.webmanifest','data/promotions.json','data/instagram_sources.json','data/instagram_scan_report.json','data/instagram_scan_report_review2.json','data/instagram_autopublish_policy.json','data/instagram_autopublish_live_scan_2026-11-19.json','data/autopublish_preview.json','data/autopublish_diff.json','scripts/fixtures/instagram-pr27-campaign.json','scripts/fixtures/instagram-pr27-pr28-queue.json']) JSON.parse(require('fs').readFileSync(file,'utf8')); console.log('JSON metadata OK')"
@@ -95,14 +113,36 @@ jobs:
     runs-on: windows-latest
     permissions:
       contents: read
+      pull-requests: read
     steps:
-      - name: Check out repository
+      - name: Check out the exact requested revision
         uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.repository || github.event.pull_request.head.repo.full_name || github.repository }}
+          ref: ${{ inputs.expected_sha || github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Confirm checkout SHA
+        shell: pwsh
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha || github.event.pull_request.head.sha || github.sha }}
+        run: if ((git rev-parse HEAD) -ne $env:EXPECTED_SHA) { throw "Checkout did not match expected SHA" }
 
       - name: Set up Python on Windows
         uses: actions/setup-python@v5
         with:
           python-version: "3.x"
+
+      - name: Validate updater and menu on Windows
+        run: |
+          python -m py_compile scripts/update_menu.py scripts/detect_instagram_menu.py
+          python scripts/update_menu.py --check
+          python -m unittest discover -s scripts -p 'test_update_menu.py'
+
+      - name: Test saved orders and service worker on Windows
+        run: |
+          node --test scripts/test-menu-load.cjs
+          node --check service-worker.js
 
       - name: Test scanner bridge without network or GitHub authentication
         run: python -m unittest discover -s scripts -p 'test_local_instagram_bridge.py'

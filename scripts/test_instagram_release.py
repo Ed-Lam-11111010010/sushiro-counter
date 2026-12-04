@@ -17,6 +17,7 @@ from unittest.mock import patch
 import instagram_release as release
 import instagram_autopublish as policy
 import instagram_candidate_queue as candidate_queue
+import pages_release
 import update_menu
 
 NOW = datetime.fromisoformat("2026-12-03T09:00:00+08:00")
@@ -436,6 +437,19 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "did not verify"):
             release.verify_deployment_result(failed, revision, request_id)
 
+    def test_shared_pages_workflow_receipt_is_accepted_by_instagram_waiter(self):
+        revision = "c" * 40
+        request_id = "official-merge-acceptance"
+        readback = {
+            "revision": revision,
+            "verifiedUrl": "https://ed-lam-11111010010.github.io/sushiro-counter/",
+            "sha256": {path: "d" * 64 for path in release.PAGES_ASSETS},
+        }
+        receipt = pages_release.deployment_receipt(
+            revision, request_id, "success", "success", readback, master_outcome="success",
+        )
+        self.assertEqual(release.verify_deployment_result(receipt, revision, request_id), receipt)
+
     def test_waiter_releases_publish_lock_and_persists_success_and_failure_receipts(self):
         revision = "a" * 40
         request_id = "official-4704"
@@ -500,7 +514,12 @@ class ReleaseTests(unittest.TestCase):
             text = (release.ROOT / path).read_text(encoding="utf-8")
             waiter = text.split("  wait-for-pages:", 1)[1]
             self.assertNotIn("concurrency:", waiter)
-            self.assertIn("wait-pages", waiter)
+            if path.endswith("update-menu.yml"):
+                self.assertIn("pages_release.py select-run", waiter)
+                self.assertIn("pages_release.py verify-receipt", waiter)
+                self.assertIn("deployment-result.json", waiter)
+            else:
+                self.assertIn("instagram_release.py wait-pages", waiter)
 
     def test_generated_instagram_pr_push_uses_ephemeral_auth_and_pins_exact_head(self):
         token = "ephemeral-test-token"
@@ -809,9 +828,11 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn("actions/checkout", official)
         self.assertIn("wait-for-pages:", official)
         self.assertIn('cron: "0 22 * * *"', official)
-        pin_step = official.split("      - name: Pin the generated menu PR head", 1)[1].split(
-            "      - name: Dispatch required Ubuntu and Windows checks", 1)[0]
+        pin_step = official.split("      - name: Pin the generated PR and its exact changed files", 1)[1].split(
+            "      - name: Dispatch exact-head Ubuntu and Windows validation", 1)[0]
         self.assertIn("mkdir -p .cache", pin_step)
+        self.assertIn("baseRefOid", pin_step)
+        self.assertIn("changed-paths.txt", pin_step)
 
         publisher_workflow = (release.ROOT / ".github/workflows/instagram-autopublish.yml").read_text(encoding="utf-8")
         release_job = publisher_workflow.split("  release:", 1)[1].split("  wait-for-pages:", 1)[0]
@@ -850,14 +871,14 @@ class ReleaseTests(unittest.TestCase):
         deployment = (release.ROOT / ".github/workflows/deploy.yml").read_text(encoding="utf-8")
         self.assertIn("request_id:", deployment)
         self.assertIn("run-name: Sushiro Pages", deployment)
-        self.assertIn("EXPECTED: ${{ inputs.expected_sha || github.sha }}", deployment)
-        self.assertIn("record-pages-result", deployment)
+        self.assertIn("EXPECTED_SHA: ${{ inputs.expected_sha || github.sha }}", deployment)
+        self.assertIn("pages_release.py record", deployment)
         self.assertIn("--master-outcome \"$MASTER_OUTCOME\"", deployment)
         self.assertIn("pages-deployment-", deployment)
         self.assertIn("sushiro-pages-${{ github.run_id }}-${{ github.run_attempt }}", deployment)
         self.assertIn("artifact_name: sushiro-pages-${{ github.run_id }}-${{ github.run_attempt }}", deployment)
         self.assertGreaterEqual(deployment.count("git ls-remote origin refs/heads/master"), 2)
-        self.assertIn("verify-pages --url", deployment)
+        self.assertIn("pages_release.py verify --root . --revision", deployment)
         self.assertIn("queue: max", deployment)
 
         revalidation_job = publisher_workflow.split("  revalidate-active-promotions:", 1)[1].split("  review-candidate-queue:", 1)[0]

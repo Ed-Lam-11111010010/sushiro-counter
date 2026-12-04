@@ -1,5 +1,5 @@
 name: Deploy to GitHub Pages
-run-name: Sushiro Pages ${{ inputs.expected_sha || github.sha }} ${{ inputs.request_id || github.run_id }}
+run-name: Sushiro Pages ${{ inputs.expected_sha || github.sha }} ${{ inputs.request_id || format('push-{0}', github.run_id) }}
 
 on:
   push:
@@ -7,43 +7,43 @@ on:
   workflow_dispatch:
     inputs:
       expected_sha:
-        description: Exact master revision required for this deployment
+        description: Exact master revision to deploy
         type: string
         required: true
       request_id:
-        description: Unique publisher request identifier
+        description: Unique deployment request ID
         type: string
-        required: false
+        required: true
 
 permissions:
   contents: read
   pages: write
   id-token: write
 
-concurrency:
-  group: sushiro-menu-publish
-  queue: max
-
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/master' && (!inputs.expected_sha || inputs.expected_sha == github.sha)
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: sushiro-menu-publish
+      queue: max
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
     steps:
-      - name: Require exact requested revision
-        env:
-          EXPECTED: ${{ inputs.expected_sha || github.sha }}
-        run: |
-          [[ "$EXPECTED" == "$GITHUB_SHA" ]]
-          [[ "$GITHUB_EVENT_NAME" != workflow_dispatch || -n "$EXPECTED" ]]
-
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+
+      - name: Require exact master revision
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha || github.sha }}
+        run: |
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$EXPECTED_SHA" == "$GITHUB_SHA" ]]
+          [[ "$(git ls-remote origin refs/heads/master | cut -f1)" == "$EXPECTED_SHA" ]]
 
       - uses: actions/setup-python@v5
         with:
@@ -51,60 +51,48 @@ jobs:
 
       - uses: actions/configure-pages@v5
 
-      - name: Build exact revision and asset manifest
-        run: python scripts/instagram_release.py write-pages-manifest --root . --revision "$GITHUB_SHA"
+      - name: Build a revision and asset manifest
+        run: python scripts/pages_release.py prepare --root . --revision "$GITHUB_SHA"
 
       - uses: actions/upload-pages-artifact@v3
         with:
           name: sushiro-pages-${{ github.run_id }}-${{ github.run_attempt }}
-          path: '.'
+          path: .
 
-      - name: Reject a stale deployment after artifact preparation
+      - name: Reject a stale master revision before deployment
         run: test "$(git ls-remote origin refs/heads/master | cut -f1)" = "$GITHUB_SHA"
 
-      - name: Deploy to GitHub Pages
+      - name: Deploy the uniquely named Pages artifact
         id: deployment
         uses: actions/deploy-pages@v4
         with:
           artifact_name: sushiro-pages-${{ github.run_id }}-${{ github.run_attempt }}
 
-      - name: Verify the served menu, promotions, app and revision
+      - name: Verify the served revision and menu assets
         id: readback
         env:
           PAGE_URL: ${{ steps.deployment.outputs.page_url }}
-          EXPECTED_SHA: ${{ github.sha }}
-        run: |
-          mkdir -p .cache
-          for attempt in $(seq 1 12); do
-            if python scripts/instagram_release.py verify-pages --url "$PAGE_URL" --revision "$EXPECTED_SHA" --root . > .cache/pages-readback.json 2> .cache/pages-readback-error.log; then
-              cat .cache/pages-readback.json
-              exit 0
-            fi
-            sleep 5
-          done
-          cat .cache/pages-readback-error.log
-          echo "::error::The served Pages revision or menu assets did not match the deployed commit."
-          exit 1
+        run: >-
+          python scripts/pages_release.py verify --root . --revision "$GITHUB_SHA"
+          --url "$PAGE_URL" --output .cache/pages-readback.json
 
       - name: Confirm master did not advance during deployment
         id: freshness
         if: steps.readback.outcome == 'success'
         run: test "$(git ls-remote origin refs/heads/master | cut -f1)" = "$GITHUB_SHA"
 
-      - name: Record deployment result even when upload or readback fails
+      - name: Persist deployment result on success or failure
         if: always()
         env:
+          EXPECTED_SHA: ${{ inputs.expected_sha || github.sha }}
           REQUEST_ID: ${{ inputs.request_id || format('push-{0}', github.run_id) }}
-          DEPLOYMENT_OUTCOME: ${{ steps.deployment.outcome }}
+          DEPLOY_OUTCOME: ${{ steps.deployment.outcome }}
           VERIFY_OUTCOME: ${{ steps.readback.outcome }}
           MASTER_OUTCOME: ${{ steps.freshness.outcome }}
         run: >-
-          python scripts/instagram_release.py record-pages-result
-          --revision "$GITHUB_SHA"
-          --request-id "$REQUEST_ID"
-          --deployment-outcome "$DEPLOYMENT_OUTCOME"
-          --verify-outcome "$VERIFY_OUTCOME"
-          --master-outcome "$MASTER_OUTCOME"
+          python scripts/pages_release.py record --revision "$EXPECTED_SHA"
+          --request-id "$REQUEST_ID" --deployment-outcome "$DEPLOY_OUTCOME"
+          --verify-outcome "$VERIFY_OUTCOME" --master-outcome "$MASTER_OUTCOME"
           --readback .cache/pages-readback.json
           --output pages-deployment-result/deployment-result.json
 

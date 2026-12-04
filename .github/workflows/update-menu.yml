@@ -1,9 +1,6 @@
 name: Check for Sushiro menu updates
 
 on:
-  # Reviewed promotions may originate from official Instagram posts or other
-  # off-site announcements. Once their verified data lands on master, refresh
-  # the calculator immediately rather than waiting for the daily schedule.
   push:
     branches: [master]
     paths:
@@ -15,7 +12,6 @@ on:
   workflow_dispatch:
 
 permissions:
-  actions: read
   contents: read
   pull-requests: read
 
@@ -31,9 +27,10 @@ jobs:
       actions: write
       contents: write
       pull-requests: write
+      statuses: read
     outputs:
-      deployment_sha: ${{ steps.pages.outputs.deployment_sha }}
-      deployment_request: ${{ steps.pages.outputs.deployment_request }}
+      pages_revision: ${{ steps.pages.outputs.revision }}
+      pages_request: ${{ steps.pages.outputs.request_id }}
     steps:
       - name: Check out the exact trusted master revision
         uses: actions/checkout@v4
@@ -46,30 +43,32 @@ jobs:
         with:
           python-version: "3.x"
 
-      - name: Validate approved on- and off-site promotions
-        run: python -c "import json, sys; from pathlib import Path; sys.path.insert(0, 'scripts'); import update_menu; update_menu.validate_promotion_data(json.loads(Path('data/promotions.json').read_text(encoding='utf-8'))); print('Approved promotion data valid')"
+      - name: Validate approved promotions
+        run: python -c "import json, sys; from pathlib import Path; sys.path.insert(0, 'scripts'); import update_menu; update_menu.validate_promotion_data(json.loads(Path('data/promotions.json').read_text(encoding='utf-8'))); print('Promotion data valid')"
 
-      - name: Fetch and validate official menu
+      - name: Fetch and validate the official menu
         run: python scripts/update_menu.py
 
-      - name: Test menu ID and price validation
-        run: python -m unittest discover -s scripts -p 'test_update_menu.py'
+      - name: Test menu IDs, prices and saved-order calculations
+        run: |
+          python -m unittest discover -s scripts -p 'test_update_menu.py'
+          node --test scripts/test-menu-load.cjs
 
-      - name: Test saved orders and bill recalculation
-        run: node --test scripts/test-menu-load.cjs
+      - name: Confirm master is still the source revision
+        run: test "$(git ls-remote origin refs/heads/master | cut -f1)" = "$GITHUB_SHA"
 
-      - name: Check for menu data changes
+      - name: Detect menu data changes
         id: menu-changes
         shell: bash
         run: |
           if git diff --quiet -- menu.json index.html; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "No menu data or fallback changes found."
+            echo "No official menu changes found."
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Open menu update PR when needed
+      - name: Open or refresh the official menu PR
         if: steps.menu-changes.outputs.changed == 'true'
         id: create-pr
         uses: peter-evans/create-pull-request@v7
@@ -80,92 +79,129 @@ jobs:
           delete-branch: true
           title: "chore: update Sushiro HK menu"
           body: |
-            Automated menu refresh from the official Sushiro HK pages.
-            The scraper validates the menu schema and saved-order calculations before merge.
+            Automated refresh from the official Sushiro HK menu pages.
+            The updater validates the menu schema and saved-order calculations before merge.
           base: master
 
-      - name: Pin the generated menu PR head
-        if: steps.create-pr.outputs.pull-request-number != ''
+      - name: Pin the generated PR and its exact changed files
+        if: steps.menu-changes.outputs.changed == 'true'
         id: pin
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ steps.create-pr.outputs.pull-request-number }}
         run: |
-          mkdir -p .cache
+          set -euo pipefail
+          mkdir -p .cache/menu-release
+          [[ -n "$PR" ]]
           test "$(git ls-remote origin refs/heads/master | cut -f1)" = "$GITHUB_SHA"
-          gh pr view "$PR" --json state,isDraft,headRefOid,headRefName > .cache/menu-update-pr.json
-          jq -e '.state == "OPEN" and (.isDraft == false)' .cache/menu-update-pr.json
-          head=$(jq -r .headRefOid .cache/menu-update-pr.json)
-          branch=$(jq -r .headRefName .cache/menu-update-pr.json)
+          gh pr view "$PR" --json state,isDraft,headRefOid,headRefName,baseRefName,baseRefOid,mergeStateStatus,reviewDecision,headRepository,headRepositoryOwner > .cache/menu-release/pr-view.json
+          jq -e '.state == "OPEN" and .isDraft == false and .baseRefName == "master" and .headRefName == "chore/auto-menu-update"' .cache/menu-release/pr-view.json > /dev/null
+          head=$(jq -r .headRefOid .cache/menu-release/pr-view.json)
+          branch=$(jq -r .headRefName .cache/menu-release/pr-view.json)
           git fetch --no-tags origin "refs/heads/$branch:refs/remotes/origin/menu-update"
           test "$(git rev-parse refs/remotes/origin/menu-update)" = "$head"
-          test "$(git diff --name-only "$GITHUB_SHA...$head" | sort)" = "index.html
-          menu.json"
+          git diff --name-only "$GITHUB_SHA...$head" | sort > .cache/menu-release/changed-paths.txt
           echo "head=$head" >> "$GITHUB_OUTPUT"
           echo "branch=$branch" >> "$GITHUB_OUTPUT"
 
-      - name: Dispatch required Ubuntu and Windows checks for the exact menu head
+      - name: Dispatch exact-head Ubuntu and Windows validation
         if: steps.pin.outputs.head != ''
         env:
           GH_TOKEN: ${{ github.token }}
-          BRANCH: ${{ steps.pin.outputs.branch }}
+          PR: ${{ steps.create-pr.outputs.pull-request-number }}
           HEAD_SHA: ${{ steps.pin.outputs.head }}
-        run: gh workflow run validate.yml --ref "$BRANCH" -f expected_sha="$HEAD_SHA"
+          REQUEST_ID: official-${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          gh workflow run validate-menu-head.yml --ref master \
+            -f pull_request_number="$PR" -f expected_sha="$HEAD_SHA" -f request_id="$REQUEST_ID"
 
-      - name: Merge official-source update after exact-head CI
+      - name: Wait for the exact validation run and require merge eligibility
         if: steps.pin.outputs.head != ''
         id: merge
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ steps.create-pr.outputs.pull-request-number }}
-          BRANCH: ${{ steps.pin.outputs.branch }}
           HEAD_SHA: ${{ steps.pin.outputs.head }}
+          REQUEST_ID: official-${{ github.run_id }}
+          REPOSITORY: ${{ github.repository }}
+        shell: bash
         run: |
-          success=false
-          for attempt in $(seq 1 45); do
-            runs=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/validate.yml/runs" -f head_sha="$HEAD_SHA" -f event=workflow_dispatch -f branch="$BRANCH")
-            run=$(python -c 'import json,sys; sys.path.insert(0,"scripts"); from instagram_release import verified_ci_run; print(verified_ci_run(json.load(sys.stdin), sys.argv[1], branch=sys.argv[2]) or "")' "$HEAD_SHA" "$BRANCH" <<< "$runs")
-            if [[ -n "$run" ]]; then
-              jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs")
-              if jq -e '(["validate","validate-local-scanner-windows"] - [.jobs[] | select(.conclusion == "success") | .name]) == []' <<< "$jobs"; then success=true; break; fi
+          set -euo pipefail
+          mkdir -p .cache/menu-release
+          title="Menu PR #$PR @ $HEAD_SHA ($REQUEST_ID)"
+          run_id=""
+          for attempt in $(seq 1 90); do
+            gh run list --workflow validate-menu-head.yml --event workflow_dispatch --branch master --limit 100 \
+              --json databaseId,displayTitle,event,headSha,status,conclusion,url,createdAt > .cache/menu-release/validation-runs.json
+            if selected=$(python scripts/official_menu_gate.py select-run \
+              --runs-json .cache/menu-release/validation-runs.json --title "$title"); then
+              run_id=$(jq -r .databaseId <<< "$selected")
+              run_status=$(jq -r .status <<< "$selected")
+              if [[ "$run_status" == "completed" ]]; then
+                [[ "$(jq -r .headSha <<< "$selected")" == "$GITHUB_SHA" ]]
+                [[ "$(jq -r .conclusion <<< "$selected")" == "success" ]]
+                run_url=$(jq -r .url <<< "$selected")
+                echo "Validation run completed: $run_url"
+                break
+              fi
             fi
             sleep 15
           done
-          [[ "$success" == true ]]
-          test "$(gh run view "$run" --json headSha --jq .headSha)" = "$HEAD_SHA"
+          [[ -n "$run_id" ]]
+          [[ "$(jq -r .status <<< "$selected")" == "completed" ]]
+          mkdir -p .cache/menu-release
+          gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/status" > .cache/menu-release/statuses.json
+          gh pr view "$PR" --json state,isDraft,headRefOid,headRefName,baseRefName,baseRefOid,mergeStateStatus,reviewDecision,headRepository,headRepositoryOwner > .cache/menu-release/pr-view.json
+          # Normalize the GraphQL PR response to the gate's stable flat schema.
+          jq '{state, isDraft, headRefOid, headRefName, baseRefName, baseRefOid, mergeStateStatus, reviewDecision, headRepository: .headRepository.nameWithOwner}' \
+            .cache/menu-release/pr-view.json > .cache/menu-release/pr-gate.json
+          git diff --name-only "$GITHUB_SHA...$HEAD_SHA" | sort > .cache/menu-release/changed-paths.txt
+          for attempt in $(seq 1 10); do
+            if python scripts/official_menu_gate.py gate \
+              --pr-json .cache/menu-release/pr-gate.json \
+              --status-json .cache/menu-release/statuses.json \
+              --paths-file .cache/menu-release/changed-paths.txt \
+              --repository "$REPOSITORY" --expected-sha "$HEAD_SHA" \
+              --expected-master-sha "$GITHUB_SHA" --validation-run-url "$run_url"; then
+              break
+            fi
+            if [[ "$attempt" == 10 ]]; then exit 1; fi
+            sleep 3
+            gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/status" > .cache/menu-release/statuses.json
+            gh pr view "$PR" --json state,isDraft,headRefOid,headRefName,baseRefName,baseRefOid,mergeStateStatus,reviewDecision,headRepository,headRepositoryOwner > .cache/menu-release/pr-view.json
+            jq '{state, isDraft, headRefOid, headRefName, baseRefName, baseRefOid, mergeStateStatus, reviewDecision, headRepository: .headRepository.nameWithOwner}' \
+              .cache/menu-release/pr-view.json > .cache/menu-release/pr-gate.json
+          done
           test "$(git ls-remote origin refs/heads/master | cut -f1)" = "$GITHUB_SHA"
           test "$(gh pr view "$PR" --json headRefOid --jq .headRefOid)" = "$HEAD_SHA"
           gh pr merge "$PR" --squash --match-head-commit "$HEAD_SHA"
-          merged=$(gh pr view "$PR" --json state,mergeCommit --jq 'select(.state == "MERGED") | .mergeCommit.oid')
+          merged=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq 'select(.merged == true) | .merge_commit_sha')
           [[ "$merged" =~ ^[0-9a-f]{40}$ ]]
           test "$(git ls-remote origin refs/heads/master | cut -f1)" = "$merged"
-          echo "merged_sha=$merged" >> "$GITHUB_OUTPUT"
+          REQUEST_ID="official-${GITHUB_RUN_ID}"
+          echo "merged=$merged" >> "$GITHUB_OUTPUT"
+          echo "request_id=$REQUEST_ID" >> "$GITHUB_OUTPUT"
 
-      - name: Dispatch Pages for the exact merge revision
-        if: steps.merge.outputs.merged_sha != ''
+      - name: Dispatch Pages for the exact merged revision
+        if: steps.merge.outputs.merged != ''
         id: pages
         env:
           GH_TOKEN: ${{ github.token }}
-          MERGED_SHA: ${{ steps.merge.outputs.merged_sha }}
-          REQUEST_ID: official-${{ github.run_id }}
+          MERGED_SHA: ${{ steps.merge.outputs.merged }}
+          REQUEST_ID: ${{ steps.merge.outputs.request_id }}
         run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/master | cut -f1)" = "$MERGED_SHA"
           gh workflow run deploy.yml --ref master -f expected_sha="$MERGED_SHA" -f request_id="$REQUEST_ID"
-          echo "deployment_sha=$MERGED_SHA" >> "$GITHUB_OUTPUT"
-          echo "deployment_request=$REQUEST_ID" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: official-menu-update-${{ github.run_id }}
-          path: .cache/menu-update-pr.json
-          include-hidden-files: true
-          if-no-files-found: ignore
+          echo "revision=$MERGED_SHA" >> "$GITHUB_OUTPUT"
+          echo "request_id=$REQUEST_ID" >> "$GITHUB_OUTPUT"
 
   wait-for-pages:
     needs: update-menu
-    if: needs.update-menu.outputs.deployment_sha != ''
+    if: needs.update-menu.outputs.pages_revision != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     permissions:
       actions: read
       contents: read
@@ -174,23 +210,42 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.x"
-      - name: Wait outside the publisher lock and verify persisted Pages readback
+
+      - name: Wait for the exact Pages deployment and verify its receipt
         env:
           GH_TOKEN: ${{ github.token }}
-          REVISION: ${{ needs.update-menu.outputs.deployment_sha }}
-          REQUEST_ID: ${{ needs.update-menu.outputs.deployment_request }}
-        run: >-
-          python scripts/instagram_release.py wait-pages
-          --repository "$GITHUB_REPOSITORY"
-          --revision "$REVISION"
-          --request-id "$REQUEST_ID"
-          --output pages-wait
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: official-pages-verification-${{ github.run_id }}
-          path: pages-wait/pages-verification.json
-          if-no-files-found: error
+          REVISION: ${{ needs.update-menu.outputs.pages_revision }}
+          REQUEST_ID: ${{ needs.update-menu.outputs.pages_request }}
+          REPOSITORY: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .cache/pages-wait
+          title="Sushiro Pages $REVISION $REQUEST_ID"
+          selected=""
+          for attempt in $(seq 1 80); do
+            gh run list --workflow deploy.yml --event workflow_dispatch --branch master --limit 100 \
+              --json databaseId,displayTitle,event,headSha,status,conclusion,url,createdAt > .cache/pages-wait/runs.json
+            selected=$(python scripts/pages_release.py select-run --runs .cache/pages-wait/runs.json --title "$title" 2>/dev/null || true)
+            if [[ -n "$selected" && "$(jq -r .status <<< "$selected")" == "completed" ]]; then break; fi
+            sleep 15
+          done
+          [[ -n "$selected" ]]
+          run_id=$(jq -r .databaseId <<< "$selected")
+          run_url=$(jq -r .url <<< "$selected")
+          run_head=$(jq -r .headSha <<< "$selected")
+          conclusion=$(jq -r .conclusion <<< "$selected")
+          run_detail=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id")
+          run_attempt=$(jq -r .run_attempt <<< "$run_detail")
+          artifact="pages-deployment-${run_id}-${run_attempt}"
+          gh run download "$run_id" --name "$artifact" --dir .cache/pages-wait/receipt
+          python scripts/pages_release.py verify-receipt \
+            --receipt .cache/pages-wait/receipt/deployment-result.json \
+            --revision "$REVISION" --request-id "$REQUEST_ID"
+          [[ "$run_head" == "$REVISION" ]]
+          [[ "$conclusion" == "success" ]]
+          echo "Pages deployment and served assets verified: $run_url"
