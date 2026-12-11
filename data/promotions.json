@@ -441,6 +441,106 @@
             "text": "$17"
           },
           "verificationStatus": "verified"
+        },
+        {
+          "id": "ig_campaign-ea41d2804c7877d5_9914f23996",
+          "name": "大型生松葉蟹腳",
+          "price": 48,
+          "saleEvidence": {
+            "branchText": "於全線分店有售",
+            "startDateText": "12 月 2 日",
+            "stockText": "期間限定商品數量有限，售完即止"
+          },
+          "verificationEvidence": {
+            "authorEvidence": {
+              "account": "sushiro.hk",
+              "confidence": "high",
+              "evidenceText": "sushiro.hk",
+              "sourceField": "og:url"
+            },
+            "captionSha256": "f2ee643455a71f9db4c98102ede1c7de88b7f734a0bf33e5a3ed1c81488170fe",
+            "currencyInference": "trusted-HK-official-account-context; not-explicit-HKD",
+            "nameAndPriceEvidence": "大型生松葉蟹腳｜$48",
+            "source": "official-hk-context",
+            "sourceUrl": "https://www.instagram.com/p/DgeivWENPRp/",
+            "text": "$48"
+          },
+          "verificationStatus": "verified"
+        },
+        {
+          "id": "ig_campaign-ea41d2804c7877d5_d6cee3fe14",
+          "name": "大切特選三文魚腩",
+          "price": 12,
+          "saleEvidence": {
+            "branchText": "於全線分店有售",
+            "startDateText": "12 月 2 日",
+            "stockText": "期間限定商品數量有限，售完即止"
+          },
+          "verificationEvidence": {
+            "authorEvidence": {
+              "account": "sushiro.hk",
+              "confidence": "high",
+              "evidenceText": "sushiro.hk",
+              "sourceField": "og:url"
+            },
+            "captionSha256": "04a38d6b2d7f0efcb56b215cfd0e17b727aca8822d3cabf6e74aa352c2e048d1",
+            "currencyInference": "trusted-HK-official-account-context; not-explicit-HKD",
+            "nameAndPriceEvidence": "🐟大切特選三文魚腩｜$12",
+            "source": "official-hk-context",
+            "sourceUrl": "https://www.instagram.com/p/DghcJKyNuv-/",
+            "text": "$12"
+          },
+          "verificationStatus": "verified"
+        },
+        {
+          "id": "ig_campaign-ea41d2804c7877d5_2e1a974853",
+          "name": "天然北寄貝雙味（水煮・醬烤）",
+          "price": 17,
+          "saleEvidence": {
+            "branchText": "於全線分店有售",
+            "startDateText": "12 月 2 日",
+            "stockText": "期間限定商品數量有限，售完即止"
+          },
+          "verificationEvidence": {
+            "authorEvidence": {
+              "account": "sushiro.hk",
+              "confidence": "high",
+              "evidenceText": "sushiro.hk",
+              "sourceField": "og:url"
+            },
+            "captionSha256": "8e801b7df22fc3ba3761bbcde003cf41759bd9bbe3f743875a18e585e568323e",
+            "currencyInference": "trusted-HK-official-account-context; not-explicit-HKD",
+            "nameAndPriceEvidence": "🐚天然北寄貝雙味（水煮・醬烤）｜$17",
+            "source": "official-hk-context",
+            "sourceUrl": "https://www.instagram.com/p/DgrF_-NuFX6/",
+            "text": "$17"
+          },
+          "verificationStatus": "verified"
+        },
+        {
+          "id": "ig_campaign-ea41d2804c7877d5_9c6ed578a8",
+          "name": "赤須海老配飛魚子",
+          "price": 12,
+          "saleEvidence": {
+            "branchText": "於全線分店有售",
+            "startDateText": "12 月 2 日",
+            "stockText": "期間限定商品數量有限，售完即止"
+          },
+          "verificationEvidence": {
+            "authorEvidence": {
+              "account": "sushiro.hk",
+              "confidence": "high",
+              "evidenceText": "sushiro.hk",
+              "sourceField": "og:url"
+            },
+            "captionSha256": "95a8a790350204f08c67ccc9eaf0ab1de90eacf07d05f439748523547c1c3a80",
+            "currencyInference": "trusted-HK-official-account-context; not-explicit-HKD",
+            "nameAndPriceEvidence": "🦐赤須海老配飛魚子｜$12",
+            "source": "official-hk-context",
+            "sourceUrl": "https://www.instagram.com/p/Dgy0YgSQUjI/",
+            "text": "$12"
+          },
+          "verificationStatus": "verified"
         }
       ],
       "lifecycle": {
@@ -448,7 +548,11 @@
       },
       "sourceUrls": [
         "https://www.instagram.com/p/DgaCXiKnx5J/",
-        "https://www.instagram.com/reel/DgZtymAoJF0/"
+        "https://www.instagram.com/reel/DgZtymAoJF0/",
+        "https://www.instagram.com/p/DgeivWENPRp/",
+        "https://www.instagram.com/p/DghcJKyNuv-/",
+        "https://www.instagram.com/p/DgrF_-NuFX6/",
+        "https://www.instagram.com/p/Dgy0YgSQUjI/"
       ],
       "startDate": "2026-12-02",
       "supplyCondition": "until-sold-out",
@@ -484,5 +588,5 @@
     }
   ],
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03"
+  "updatedAt": "2026-12-11"
 }

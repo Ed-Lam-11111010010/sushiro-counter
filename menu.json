@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "region": "hk",
   "currency": "HKD",
-  "updatedAt": "2026-12-03",
+  "updatedAt": "2026-12-11",
   "source": [
     "https://sushirohk.com.hk/tc/menu.php?cid=11&wid=5",
     "https://sushirohk.com.hk/tc/menu.php?cid=13&wid=5",
@@ -11,7 +11,11 @@
     "https://sushirohk.com.hk/tc/index.php",
     "https://www.instagram.com/p/Dfn7uyiCgAt/",
     "https://www.instagram.com/p/DgaCXiKnx5J/",
-    "https://www.instagram.com/reel/DgZtymAoJF0/"
+    "https://www.instagram.com/reel/DgZtymAoJF0/",
+    "https://www.instagram.com/p/DgeivWENPRp/",
+    "https://www.instagram.com/p/DghcJKyNuv-/",
+    "https://www.instagram.com/p/DgrF_-NuFX6/",
+    "https://www.instagram.com/p/Dgy0YgSQUjI/"
   ],
   "categories": {
     "麵類・湯類": [
@@ -468,6 +472,26 @@
         "id": "ig_campaign-ea41d2804c7877d5_836b181923",
         "name": "赤鯥雙味（炙燒・醬烤）",
         "price": 17
+      },
+      {
+        "id": "ig_campaign-ea41d2804c7877d5_9914f23996",
+        "name": "大型生松葉蟹腳",
+        "price": 48
+      },
+      {
+        "id": "ig_campaign-ea41d2804c7877d5_d6cee3fe14",
+        "name": "大切特選三文魚腩",
+        "price": 12
+      },
+      {
+        "id": "ig_campaign-ea41d2804c7877d5_2e1a974853",
+        "name": "天然北寄貝雙味（水煮・醬烤）",
+        "price": 17
+      },
+      {
+        "id": "ig_campaign-ea41d2804c7877d5_9c6ed578a8",
+        "name": "赤須海老配飛魚子",
+        "price": 12
       }
     ]
   }
