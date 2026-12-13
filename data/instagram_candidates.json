@@ -4,12 +4,93 @@
   "profileUrl": "https://www.instagram.com/sushiro.hk/",
   "sourceMethod": "public-html-best-effort",
   "profileFetchStatus": "success",
-  "postDiscoveryStatus": "none",
-  "sourceStatus": "profile_only",
+  "postDiscoveryStatus": "found",
+  "sourceStatus": "posts_found",
+  "discoveryComplete": true,
+  "discoveryCoverage": "public-html-best-effort-not-exhaustive",
+  "sourceFailures": [],
+  "discoverySourceCounts": {
+    "instagramProfileAnchors": 12,
+    "officialWebsiteLinks": 0,
+    "publicSearchRssLinks": 0
+  },
   "requiresReview": true,
   "limitations": [
-    "No public post candidate was available in this run.",
-    "Profile HTTP access succeeded, but the returned HTML exposed no public post links; client-rendered Instagram content may require a supported API or manual source entry."
+    "Public HTML discovery covers only the links exposed by the accessible pages and does not prove account-wide post completeness."
   ],
-  "posts": []
+  "posts": [
+    {
+      "url": "https://www.instagram.com/p/Dg3wW12FL6u/",
+      "postId": "Dg3wW12FL6u",
+      "contentFingerprint": "d355e108bf5d9eaf35af0201630bb42d2ca6f0e1ff460ab3a96b14bca4729030",
+      "extractionMethod": "public-html-meta-caption-and-exposed-media",
+      "extractionVersion": "instagram-caption-v3",
+      "authorEvidence": {
+        "account": "sushiro.hk",
+        "sourceField": "og:description",
+        "evidenceText": "sushiro.hk 建立於",
+        "confidence": "high"
+      },
+      "status": "needs_review",
+      "verificationStatus": "unverified",
+      "reviewStatus": "review-only",
+      "requiresReview": true,
+      "publishedAt": "2026-12-12",
+      "startDate": "2026-12-01",
+      "endDate": null,
+      "dateScope": "global",
+      "supplyCondition": "until-sold-out",
+      "caption": "145 likes, 0 comments - sushiro.hk 建立於 December 12, 2026 : \"‼️現貨售罄店舖 現正開放預購‼️ ＼✨咒術之旅・香港！Q版角色出遊～🚗／ 預購詳情請參閱壽司郎官方Facebook/Instagram帖文 或 各分店內告示 💎襟章・第二彈｜$39（共8款，款式隨機） 📅販售期間：12月1日～售完即止 Q版角色超得意！每個角色都攞住香港特色食物或者物件🍍🧋～ 仲有2年級生3位角色～🌟 背景除咗香港風景、仲有香港霓虹燈元素🌆！ 一定要儲齊一套！將角色同景色全部收藏！✨ *單一消費淨額，即扣除每張收據折扣後，或信用卡折扣後，並包含加一服務費之實際付款金額 ✮ ⋆ ˚｡𖦹 ⋆｡°✩⋆⭒˚.⋆✮ ⋆ ˚｡𖦹 ⋆｡°✩✮ ⋆ ˚｡𖦹 ⋆｡°✩⋆⭒˚.⋆✮ ⋆ ˚｡𖦹 ⋆｡°✩ ✨咒術迴戰聯乘限定商品於11月17日（二）現正販售中 ✨咒術迴戰聯乘限定商品於壽司郎全線分店有售（灣仔英皇集團中心店、深水埗西九龍中心店除外） ✨期間限定商品及加購精品數量有限，售完即止（灣仔英皇集團中心店、深水埗西九龍中心店除外） 庫存數量可參閱：https://shorturl.at/2IEc7，表格內之數量僅供參考，實際庫存請以現場情況為準 ✨[襟章]：堂食消費滿200即可加購2件；消費滿$400即可加購4件，消費滿$600即可加購6件，最多可加購6件 ✨自助付款機不設加購精品 ✨詳情請向店員查詢 ------------------------------------------------------ 壽司郎分店地址 及 菜單請參閱：https://sushirohk.com.hk/ ------------------------------------------------------ #壽司郎 #スシロー #SUSHIRO #香港壽司郎 #咒術迴戰 #咒術迴戰壽司郎聯乘\".",
+      "imageUrls": [
+        "https://scontent-lax3-1.cdninstagram.com/v/t39.30808-6/891981736_1144445131482006_5818289026517864615_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=104&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=B7epVN2VjgkQ7kNvwGMAcZa&_nc_oc=AdryK3_8zWp5JpcnLIlfklKk8cTn44n1E0uOUYIoBc5ub-5fk_xfqQO36YI0bx1BbeM&_nc_zt=23&_nc_ht=scontent-lax3-1.cdninstagram.com&_nc_gid=UVlocSMTjGsTFhdRUAEy2g&_nc_ss=7870f&_nc_ct=FQQ1Ciw8FQoVAgAAAA&oh=00_AQVD199WEdTuWj-4bYIFIdnhYUhXvulOIMeX9X8uEDI12g&oe=6B24C7F8",
+        "https://scontent-lax3-1.cdninstagram.com/v/t39.30808-6/933120926_1170425822217270_6860367484880094399_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=108&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=ag3cbk6nQTkQ7kNvwH06Wh5&_nc_oc=Adp2LtO8efLKpSb-eaQbGLRuJhfOMErw6UO8TP6FACSDR1FrHiTF_-PKVvvRghs1HPY&_nc_zt=23&_nc_ht=scontent-lax3-1.cdninstagram.com&_nc_gid=UVlocSMTjGsTFhdRUAEy2g&_nc_ss=7870f&_nc_ct=FQQ1Ciw8FQoVAgAAAA&oh=00_AQXTE4FNM-kJVFUDHdwQPT0rMVH9kt3qYZdUa-ce5K59OA&oe=6B24AC22",
+        "https://scontent-lax3-2.cdninstagram.com/v/t39.30808-6/925878198_1164983396094846_6719213436133419579_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=110&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=U_ZSjQI6xhQQ7kNvwG-26cF&_nc_oc=Adoq65lbYGSq8DL0iqcqIDEnNbs9HZzE2_kV0ZDbRTXjLL9Q_sYNGaOs_bLCaMRElME&_nc_zt=23&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=UVlocSMTjGsTFhdRUAEy2g&_nc_ss=7870f&_nc_ct=FQQ1Ciw8FQoVAgAAAA&oh=00_AQU7xehZWGhB_XZGuJQdFyfE6lpSc6-puGOGlG0OY7Q_9Q&oe=6B24C734",
+        "https://scontent-lax3-2.cdninstagram.com/v/t39.30808-6/932672252_1182807967645722_5424023583374563369_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=109&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=vEtMBdqzE4sQ7kNvwFlhBMZ&_nc_oc=AdoUkVSrnhTOZk0tfWn0R7AraQk7jZfmhnAYP05Ov6vFYAAxDCVPXAaFqw4Ra6McUcU&_nc_zt=23&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=UVlocSMTjGsTFhdRUAEy2g&_nc_ss=7870f&_nc_ct=FQQ1Ciw8FQoVAgAAAA&oh=00_AQWM2j56PqCTK7N_jPL-BRoH7wD1q5n2G3ITEcz37XpMVA&oe=6B24A912",
+        "https://scontent-lax3-2.cdninstagram.com/v/t39.30808-6/933786185_1182748337651685_770648296022861646_n.jpg?stp=c327.0.983.982a_dst-jpg_e35_s640x640_tt6&_nc_cat=104&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=xEB-aoPbnAQQ7kNvwHTTX5J&_nc_oc=AdpiDSnzt28-KJ3X_vGVg1hLzi3f2EtYv8T3f3mUfy8nL4i2KJY8S-o_C8aHg5txUBA&_nc_zt=23&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=Zay_SuftZoj-qj7U9MNe2A&_nc_ss=7870f&_nc_ct=FQQ1Ciw8FQoVAgAAAA&oh=00_AQXQm_8XCsUk7mTESRGB8Pm4MBqeAteTNBFKfJoimoMcYw&oe=6B24AC83",
+        "https://scontent-lax3-2.cdninstagram.com/v/t39.30808-6/933786185_1182748337651685_770648296022861646_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=104&_nc_map=urlgen_bucketless&ig_cache_key=NDA1MDkxOTA2NTcxOTcxNzU1MA%3D%3D.3-ccb7-5&ccb=7-5&_nc_sid=58cdad&efg=eyJ2ZW5jb2RlX3RhZyI6IkZFRUQueHBpZHIuMTYzOC5zZHIucmVndWxhcl9waG90by5DMy5BViJ9&_nc_ohc=xEB-aoPbnAQQ7kNvwHTTX5J&_nc_oc=AdpiDSnzt28-KJ3X_vGVg1hLzi3f2EtYv8T3f3mUfy8nL4i2KJY8S-o_C8aHg5txUBA&_nc_zt=23&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=UVlocSMTjGsTFhdRUAEy2g&_nc_ss=7870f&_nc_ct=FQQlAhUKLDwVCBUCJQQAAAA&oh=00_AQVDqXehMDMHryYJrFmUUgXmVpx0V1anP_j21qb4hEf9vw&oe=6B24AC83",
+        "https://scontent-lax3-2.cdninstagram.com/v/t51.82787-15/958103685_18185587588441725_8255777156402308781_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=101&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=B13c0EIupGQQ7kNvwExuoaf&_nc_oc=AdrfIeDSzXy76-Ph3lwjD4kfMZ0AdQWfk9we-iiBNCFiEi1IjuhAg5Qa7GF4ibD9DBs&_nc_zt=23&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=UVlocSMTjGsTFhdRUAEy2g&_nc_ss=7870f&_nc_ct=FQQ1Ciw8FQoVBAAAAA&oh=00_AQV6tRXLaVfJ2L7c3nYgUn_PRLGNUNgyqLqP8FhYnU4EHQ&oe=6B24A2D8",
+        "https://scontent-lax3-2.cdninstagram.com/v/t51.82787-19/656164591_18158630926441725_8837074373419433829_n.jpg?stp=dst-jpg_s150x150_tt6&_nc_cat=110&_nc_map=urlgen_bucketless&ig_cache_key=GO9GHCf9XPq5LYNAAGV-X2FSmKN6bmNDAQAB1501500j-ccb7-5&ccb=7-5&_nc_sid=669407&efg=eyJ2ZW5jb2RlX3RhZyI6InByb2ZpbGVfcGljLnd3dy4xMDgwLkMzIn0%3D&_nc_ohc=8871XRrsx2YQ7kNvwGwBLor&_nc_oc=Adrj77mimfj6dwjSx2ZJnpQDO1ddVlZu4e607Yjes-GBmKGiugwTAyt17CwtpL9yRAY&_nc_zt=24&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=UVlocSMTjGsTFhdRUAEy2g&_nc_ss=7870f&_nc_ct=FQQ1Ciw8FQIVAgAAAA&oh=00_AQVMUah_PAJIMjv6TBxZivk0VnRJUbu1g1Jwko-RbhBW2w&oe=6B24A41F",
+        "https://scontent-lax7-1.cdninstagram.com/v/t39.30808-6/932906200_1182467564346429_6211867259125859711_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=106&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=kEqdDQbDiGQQ7kNvwG9D3Wq&_nc_oc=AdozisOr11PgdijWt3-vmYUD-cFYuNop_V2St4I5811P5EwAHi9ds_PTCGlc3jzZlV8&_nc_zt=23&_nc_ht=scontent-lax7-1.cdninstagram.com&_nc_gid=UVlocSMTjGsTFhdRUAEy2g&_nc_ss=7870f&_nc_ct=FQQ1Ciw8FQoVAgAAAA&oh=00_AQXEmGPFuI5sWi_dQzzdryZTvp4vwcRLUCW3JrIF-mlb1g&oe=6B24D099",
+        "https://scontent-lax7-1.cdninstagram.com/v/t39.30808-6/933195517_1182496121010240_7590426817667657379_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=104&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=fY3QpI_d67gQ7kNvwHuIup0&_nc_oc=AdqbROY04tzYMV986vd4oLFHL0lP-vytZPWHdK9znn7HI0Te11m2y6RgBwAzjss7Fy4&_nc_zt=23&_nc_ht=scontent-lax7-1.cdninstagram.com&_nc_gid=UVlocSMTjGsTFhdRUAEy2g&_nc_ss=7870f&_nc_ct=FQQ1Ciw8FQoVAgAAAA&oh=00_AQU5IIXFzOy1wktlllUAh5fr2nIGFDbbDKu7NlocZjo7Lw&oe=6B24B37C",
+        "https://scontent-lax7-1.cdninstagram.com/v/t39.30808-6/939768409_1180549524538233_8291607253616544259_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=105&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=KaPhBkcVVEkQ7kNvwHV9JYe&_nc_oc=AdoXYUwbT2wuxrwrf4okPHvzYVLEBs674hyRDZVzo6CHtFpNMORsojbNGealMrwQDow&_nc_zt=23&_nc_ht=scontent-lax7-1.cdninstagram.com&_nc_gid=UVlocSMTjGsTFhdRUAEy2g&_nc_ss=7870f&_nc_ct=FQQ1Ciw8FQoVAgAAAA&oh=00_AQX_GZIhL5uannv7SG5ODOQb-kMJrL5Vo5K9OikbzjVZxg&oe=6B24C45B",
+        "https://scontent-lax7-1.cdninstagram.com/v/t51.82787-15/958331660_18185522749441725_4821117813221008227_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=107&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=3c-4tmQYx1YQ7kNvwFG4TeS&_nc_oc=Adqh_VTQFBJHXRYkkx-LKfEkbDboOcMudpyTDHCD4R2n_d-C6PsXRhCAtC57tJ_3KjQ&_nc_zt=23&_nc_ht=scontent-lax7-1.cdninstagram.com&_nc_gid=UVlocSMTjGsTFhdRUAEy2g&_nc_ss=7870f&_nc_ct=FQQ1Ciw8FQoVBAAAAA&oh=00_AQXcjGKcl6HTXNOcYD-v5W7qJv7uZji-vUP7-qtT7oVDpQ&oe=6B24D717"
+      ],
+      "items": [
+        {
+          "id": "instagram_cb6d230dee7b",
+          "name": "襟章・第二彈",
+          "itemType": "merchandise",
+          "foodCategory": "food",
+          "purchaseCondition": "conditional-add-on",
+          "dateReviewRequired": true,
+          "priceEvidenceSource": "caption",
+          "priceEvidenceQuote": "$39",
+          "priceEvidenceText": "或 各分店內告示 💎襟章・第二彈｜$39",
+          "branchScope": "restricted",
+          "branchEvidenceText": "⋆｡°✩⋆⭒˚.⋆✮ ⋆ ˚｡𖦹 ⋆｡°✩ ✨咒術迴戰聯乘限定商品於11月17日（二）現正販售中 ✨咒術迴戰聯乘限定商品於壽司郎全線分店有售（灣仔英皇集團中心店、深水埗西九龍中心店除外） ✨期間限定商品及加購精品數量有限，售完即止（灣仔英皇集團中心店、深水埗西九龍中心店除外） 庫存數量可參閱：https://shorturl.at/2IEc7，表格內之數量僅供參考，實際庫存請以現場",
+          "branchExclusions": [
+            "⋆｡°✩⋆⭒˚.⋆✮ ⋆ ˚｡𖦹 ⋆｡°✩ ✨咒術迴戰聯乘限定商品於11月17日（二）現正販售中 ✨咒術迴戰聯乘限定商品於壽司郎全線分店有售（灣仔英皇集團中心店、深水埗西九龍中心店除外） ✨期間限定商品及加購精品數量有限，售完即止（灣仔英皇集團"
+          ],
+          "startDate": "2026-12-01",
+          "supplyCondition": "until-sold-out",
+          "availabilityEvidenceText": "12月1日 ～售完即止 Q版角色超得意！每個角色都攞住香港特色食物或者物件",
+          "dateEvidenceText": "12月1日 ～售完即止 Q版角色超得意！每個角色都攞住香港特色食物或者物件",
+          "dateConfidence": "explicit-section",
+          "priceText": "$39",
+          "priceSource": "ambiguous-caption",
+          "priceConfidence": "ambiguous-currency"
+        }
+      ],
+      "reviewReasons": [
+        "A caption price was associated with a spend threshold or add-on quantity; it was not treated as a menu item.",
+        "A price was present without an explicit HKD marker; its numeric value was not imported.",
+        "Instagram-derived menu changes require human review before publishing.",
+        "Only public caption text and exposed image URLs are extracted; text inside carousel images is not OCRed."
+      ],
+      "observedAt": "2026-12-14T03:00:06+08:00",
+      "discoverySources": [
+        "instagram-profile"
+      ]
+    }
+  ]
 }
