@@ -4,12 +4,107 @@
   "profileUrl": "https://www.instagram.com/sushiro.hk/",
   "sourceMethod": "public-html-best-effort",
   "profileFetchStatus": "success",
-  "postDiscoveryStatus": "none",
-  "sourceStatus": "profile_only",
+  "postDiscoveryStatus": "found",
+  "sourceStatus": "posts_found",
+  "discoveryComplete": true,
+  "discoveryCoverage": "public-html-best-effort-not-exhaustive",
+  "sourceFailures": [],
+  "discoverySourceCounts": {
+    "instagramProfileAnchors": 12,
+    "officialWebsiteLinks": 0,
+    "publicSearchRssLinks": 0
+  },
   "requiresReview": true,
   "limitations": [
-    "No public post candidate was available in this run.",
-    "Profile HTTP access succeeded, but the returned HTML exposed no public post links; client-rendered Instagram content may require a supported API or manual source entry."
+    "Public HTML discovery covers only the links exposed by the accessible pages and does not prove account-wide post completeness.",
+    "Reused 10 previously verified post page(s); known post pages refresh at most once every 12 hours."
   ],
-  "posts": []
+  "posts": [
+    {
+      "url": "https://www.instagram.com/p/Dg6VJzuhgJp/",
+      "postId": "Dg6VJzuhgJp",
+      "contentFingerprint": "2535042c8b85552bfb23b3d55d32ed24ccb3499fa30776020d0d4574168301e9",
+      "extractionMethod": "public-html-meta-caption-and-exposed-media",
+      "extractionVersion": "instagram-caption-v3",
+      "authorEvidence": {
+        "account": "sushiro.hk",
+        "sourceField": "og:description",
+        "evidenceText": "sushiro.hk 建立於",
+        "confidence": "high"
+      },
+      "status": "needs_review",
+      "verificationStatus": "unverified",
+      "reviewStatus": "review-only",
+      "requiresReview": true,
+      "publishedAt": "2026-12-13",
+      "startDate": null,
+      "endDate": null,
+      "dateScope": "none",
+      "supplyCondition": "until-sold-out",
+      "caption": "359 likes, 0 comments - sushiro.hk 建立於 December 13, 2026 : \"！！！限定三文魚碟登場🐟！！！ ＼📢🐻棕熊們Assemble⚠️🤯今次真係可以連碟都食埋⁉️／ 🍣實現三文魚碟同生三文魚壽司一體化😳！ 消費即刻加購擁有！ 👉🏻仲有限定一日免費送三文魚壽司碟🆓🎁 🧡三文魚碟限時送🧡 指定時段嘅每小時第一位下單「生三文魚壽司」（$17）的客人， 即時可以免費獲得「生三文魚」+「三文魚壽司碟」🥢 📅活動期間：12月15日‼️限定1日‼️ 🕓活動時間：下午3時～晚上9時 📍活動分店：壽司郎全線分店 ✨活動詳情：每間分店每小時🕓，第一位下單「生三文魚壽司」的客人， 餐點將以限定「三文魚壽司碟」盛載並經送餐帶送上； 該碟壽司及限定壽司碟均費用全免🎁！ （例：荔枝角店3時第一位下單[生三文魚壽司]客人，即可獲免費「三文魚壽司碟」乙隻及盛載之生三文魚壽司一碟） 🧡三文魚碟加購🧡 📅加購期間：12月15日起～售完即止 📍加購分店：壽司郎全線分店 ✨加購方法：堂食或外賣自取消費，即可以加購價$3️⃣9️⃣購買「三文魚壽司碟」乙隻 🤯今次真係可以連碟都食埋！？快啲加購「三文魚壽司碟」啦🤩🤩 °‧ 𓆝 𓆟 𓆞 ·｡°‧ 𓆝 𓆟 𓆞 ·｡°‧ 𓆝 𓆟 𓆞 ·｡°‧ 𓆝 𓆟 𓆞 ·｡ 🔸【三文魚碟加購】必須於結賬時向店員換購 🔸【三文魚碟加購】數量有限，售完即止 🔸【三文魚碟限時送】只限12月15日（二）1日限定 🔸【三文魚碟限時送】名次計算以壽司郎系統之點餐時間為準，而非送餐時間；由於需要時間作檢查，送餐時間或會有所延誤 🔸【三文魚碟限時送】贈送之「三文魚壽司碟」會隨下單之「生三文魚壽司」一同從送餐帶送出 🔸詳情請向店員查詢 °‧ 𓆝 𓆟 𓆞 ·｡°‧ 𓆝 𓆟 𓆞 ·｡°‧ 𓆝 𓆟 𓆞 ·｡°‧ 𓆝 𓆟 𓆞 ·｡ 壽司郎分店地址 及 菜單請參閱：https://sushirohk.com.hk/ ══════════════════════════ #壽司郎 #スシロー #SUSHIRO #香港壽司郎 #三文魚\".",
+      "imageUrls": [
+        "https://scontent-lax3-1.cdninstagram.com/v/t39.30808-6/891981736_1144445131482006_5818289026517864615_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=104&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=B7epVN2VjgkQ7kNvwGMAcZa&_nc_oc=AdryK3_8zWp5JpcnLIlfklKk8cTn44n1E0uOUYIoBc5ub-5fk_xfqQO36YI0bx1BbeM&_nc_zt=23&_nc_ht=scontent-lax3-1.cdninstagram.com&_nc_gid=L8Jkclh7tNlLz5M8EfztQw&_nc_ss=7870f&_nc_ct=FQQ1Ciw8FQoVAgAAAA&oh=00_AQUgD9Zf2YkSHQci0wjGZ-_0TM0EO5VlwtCEfc7z9xqFmA&oe=6B253878",
+        "https://scontent-lax3-1.cdninstagram.com/v/t39.30808-6/933120926_1170425822217270_6860367484880094399_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=108&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=ag3cbk6nQTkQ7kNvwH06Wh5&_nc_oc=Adp2LtO8efLKpSb-eaQbGLRuJhfOMErw6UO8TP6FACSDR1FrHiTF_-PKVvvRghs1HPY&_nc_zt=23&_nc_ht=scontent-lax3-1.cdninstagram.com&_nc_gid=L8Jkclh7tNlLz5M8EfztQw&_nc_ss=7870f&_nc_ct=FQQ1Ciw8FQoVAgAAAA&oh=00_AQX5YwDuOmHwDaHch0jpxo5tfVReUmQotlNWTS1CsyJVyw&oe=6B251CA2",
+        "https://scontent-lax3-1.cdninstagram.com/v/t39.30808-6/939673478_1182577077668811_9128761092531701913_n.jpg?stp=c327.0.983.982a_dst-jpg_e35_s640x640_tt6&_nc_cat=110&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=t8c1xCjtu7AQ7kNvwFtfHiX&_nc_oc=AdqIQqx_W6tWuE-V2j2lKU6_WqQBFgTTtIovm8PUw5fkGu0sDcqbOnzUYI7kd101id8&_nc_zt=23&_nc_ht=scontent-lax3-1.cdninstagram.com&_nc_gid=XEAUFVMqHhLsynjvwFTzTg&_nc_ss=7870f&_nc_ct=FQQ1Ciw8FQoVAgAAAA&oh=00_AQVb03TwS-IsrBAOXziaYiXLis8ui0j1OFAbeNlLyggzlQ&oe=6B253488",
+        "https://scontent-lax3-1.cdninstagram.com/v/t39.30808-6/939673478_1182577077668811_9128761092531701913_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=110&_nc_map=urlgen_bucketless&ig_cache_key=NDA1MTY0Mzg0Nzc2NjU3MzY3Mw%3D%3D.3-ccb7-5&ccb=7-5&_nc_sid=58cdad&efg=eyJ2ZW5jb2RlX3RhZyI6IkZFRUQueHBpZHIuMTYzOC5zZHIucmVndWxhcl9waG90by5DMy5BViJ9&_nc_ohc=t8c1xCjtu7AQ7kNvwFtfHiX&_nc_oc=AdqIQqx_W6tWuE-V2j2lKU6_WqQBFgTTtIovm8PUw5fkGu0sDcqbOnzUYI7kd101id8&_nc_zt=23&_nc_ht=scontent-lax3-1.cdninstagram.com&_nc_gid=L8Jkclh7tNlLz5M8EfztQw&_nc_ss=7870f&_nc_ct=FQQlAhUKLDwVCBUCJQQAAAA&oh=00_AQUXLK8MMUzzyjD3ouPCN4KQxnnj0c-HNGhNqNbW0o1ZVw&oe=6B253488",
+        "https://scontent-lax3-2.cdninstagram.com/v/t39.30808-6/925878198_1164983396094846_6719213436133419579_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=110&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=-BjFhVoDrtgQ7kNvwEW68oz&_nc_oc=AdoxuBTjHNvdyNtsHc1q2FzKYFBPgmGLjmEsLyodRJPLVth9ih_A6iMLX71afVV3_uI&_nc_zt=23&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=L8Jkclh7tNlLz5M8EfztQw&_nc_ss=7870f&_nc_ct=FQQ1Ciw8FQoVAgAAAA&oh=00_AQVsS-AMdPeTtMKyoqulmL9TMi4NUOJB3vdFtFCPTAqgHA&oe=6B2537B4",
+        "https://scontent-lax3-2.cdninstagram.com/v/t39.30808-6/932672252_1182807967645722_5424023583374563369_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=109&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=vEtMBdqzE4sQ7kNvwFlhBMZ&_nc_oc=AdoUkVSrnhTOZk0tfWn0R7AraQk7jZfmhnAYP05Ov6vFYAAxDCVPXAaFqw4Ra6McUcU&_nc_zt=23&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=L8Jkclh7tNlLz5M8EfztQw&_nc_ss=7870f&_nc_ct=FQQ1Ciw8FQoVAgAAAA&oh=00_AQW613YETb_FW7zYFsfsQrIzEERxIsRjFyjzTzKTbKqygQ&oe=6B251992",
+        "https://scontent-lax3-2.cdninstagram.com/v/t39.30808-6/933786185_1182748337651685_770648296022861646_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=104&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=xEB-aoPbnAQQ7kNvwHTTX5J&_nc_oc=AdpiDSnzt28-KJ3X_vGVg1hLzi3f2EtYv8T3f3mUfy8nL4i2KJY8S-o_C8aHg5txUBA&_nc_zt=23&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=L8Jkclh7tNlLz5M8EfztQw&_nc_ss=7870f&_nc_ct=FQQ1Ciw8FQoVAgAAAA&oh=00_AQVj7fE_Vx1GH2R6ZZNfgxVLVZ8PeC2wSFlKM7TboKDTdg&oe=6B251D03",
+        "https://scontent-lax3-2.cdninstagram.com/v/t51.82787-15/958103685_18185587588441725_8255777156402308781_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=101&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=B13c0EIupGQQ7kNvwExuoaf&_nc_oc=AdrfIeDSzXy76-Ph3lwjD4kfMZ0AdQWfk9we-iiBNCFiEi1IjuhAg5Qa7GF4ibD9DBs&_nc_zt=23&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=L8Jkclh7tNlLz5M8EfztQw&_nc_ss=7870f&_nc_ct=FQQ1Ciw8FQoVBAAAAA&oh=00_AQVdR4z7ffKLPExT3yQ6rlWBpGDKsEjnlr7DA7ohcutHFQ&oe=6B251358",
+        "https://scontent-lax3-2.cdninstagram.com/v/t51.82787-19/656164591_18158630926441725_8837074373419433829_n.jpg?stp=dst-jpg_s150x150_tt6&_nc_cat=110&_nc_map=urlgen_bucketless&ig_cache_key=GO9GHCf9XPq5LYNAAGV-X2FSmKN6bmNDAQAB1501500j-ccb7-5&ccb=7-5&_nc_sid=669407&efg=eyJ2ZW5jb2RlX3RhZyI6InByb2ZpbGVfcGljLnd3dy4xMDgwLkMzIn0%3D&_nc_ohc=8871XRrsx2YQ7kNvwGwBLor&_nc_oc=Adrj77mimfj6dwjSx2ZJnpQDO1ddVlZu4e607Yjes-GBmKGiugwTAyt17CwtpL9yRAY&_nc_zt=24&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=L8Jkclh7tNlLz5M8EfztQw&_nc_ss=7870f&_nc_ct=FQQ1Ciw8FQIVAgAAAA&oh=00_AQXN0V6J5KdHmOly1FUUs3SG_FSyPEfVOpY87RDsDTVrRg&oe=6B25149F",
+        "https://scontent-lax7-1.cdninstagram.com/v/t39.30808-6/932906200_1182467564346429_6211867259125859711_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=106&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=kEqdDQbDiGQQ7kNvwG9D3Wq&_nc_oc=AdozisOr11PgdijWt3-vmYUD-cFYuNop_V2St4I5811P5EwAHi9ds_PTCGlc3jzZlV8&_nc_zt=23&_nc_ht=scontent-lax7-1.cdninstagram.com&_nc_gid=L8Jkclh7tNlLz5M8EfztQw&_nc_ss=7870f&_nc_ct=FQQ1Ciw8FQoVAgAAAA&oh=00_AQXgxQNqJ9unm1Ut5Tsp0YKt0OAgp2maa5aznyRuz5QMCQ&oe=6B2508D9",
+        "https://scontent-lax7-1.cdninstagram.com/v/t39.30808-6/939768409_1180549524538233_8291607253616544259_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=105&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=KaPhBkcVVEkQ7kNvwHV9JYe&_nc_oc=AdoXYUwbT2wuxrwrf4okPHvzYVLEBs674hyRDZVzo6CHtFpNMORsojbNGealMrwQDow&_nc_zt=23&_nc_ht=scontent-lax7-1.cdninstagram.com&_nc_gid=L8Jkclh7tNlLz5M8EfztQw&_nc_ss=7870f&_nc_ct=FQQ1Ciw8FQoVAgAAAA&oh=00_AQW9sTL-XY4ZSeR-V_0fWOsm9gKFG6kA634jj3pXsNdisA&oe=6B2534DB",
+        "https://scontent-lax7-1.cdninstagram.com/v/t51.82787-15/958331660_18185522749441725_4821117813221008227_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=107&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=3c-4tmQYx1YQ7kNvwFG4TeS&_nc_oc=Adqh_VTQFBJHXRYkkx-LKfEkbDboOcMudpyTDHCD4R2n_d-C6PsXRhCAtC57tJ_3KjQ&_nc_zt=23&_nc_ht=scontent-lax7-1.cdninstagram.com&_nc_gid=L8Jkclh7tNlLz5M8EfztQw&_nc_ss=7870f&_nc_ct=FQQ1Ciw8FQoVBAAAAA&oh=00_AQUgTexYwgLJc-ns0H-qsW9cekcaIkGJrjwyBrIpzzhZ9g&oe=6B250F57"
+      ],
+      "items": [
+        {
+          "id": "instagram_196e213f662d",
+          "name": "指定時段嘅每小時第一位下單「生三文魚壽司」（",
+          "itemType": "dish",
+          "foodCategory": "food",
+          "purchaseCondition": "standard",
+          "dateReviewRequired": true,
+          "priceEvidenceSource": "caption",
+          "priceEvidenceQuote": "$17",
+          "priceEvidenceText": "🎁 🧡三文魚碟限時送🧡 指定時段嘅每小時第一位下單「生三文魚壽司」（$17",
+          "branchScope": "restricted",
+          "branchEvidenceText": "𓆟 𓆞 ·｡°‧ 𓆝 𓆟 𓆞 ·｡°‧ 𓆝 𓆟 𓆞 ·｡°‧ 𓆝 𓆟 𓆞 ·｡ 🔸【三文魚碟加購】必須於結賬時向店員換購 🔸【三文魚碟加購】數量有限，售完即止 🔸【三文魚碟限時送】只限12月15日（二）1日限定 🔸【三文魚碟限時送】名次計算以壽司郎系統之點餐時間為準，而非送餐時間；由於需要時間作檢查，送餐時間或會有所延誤 🔸【三文魚碟限時送】贈送之「三文魚壽司碟」會隨下單之「生三文",
+          "dateConfidence": "ambiguous",
+          "dateReviewReason": "A nearby sale period could not be confidently associated with this item.",
+          "priceText": "$17",
+          "priceSource": "ambiguous-caption",
+          "priceConfidence": "ambiguous-currency"
+        },
+        {
+          "id": "instagram_f601adc7b2fa",
+          "name": "堂食或外賣自取消費，即可以加購價",
+          "itemType": "dish",
+          "foodCategory": "food",
+          "purchaseCondition": "standard",
+          "dateReviewRequired": true,
+          "priceEvidenceSource": "caption",
+          "priceEvidenceQuote": "$3",
+          "priceEvidenceText": "郎全線分店 ✨加購方法：堂食或外賣自取消費，即可以加購價$3",
+          "branchScope": "restricted",
+          "branchEvidenceText": "𓆟 𓆞 ·｡°‧ 𓆝 𓆟 𓆞 ·｡°‧ 𓆝 𓆟 𓆞 ·｡°‧ 𓆝 𓆟 𓆞 ·｡ 🔸【三文魚碟加購】必須於結賬時向店員換購 🔸【三文魚碟加購】數量有限，售完即止 🔸【三文魚碟限時送】只限12月15日（二）1日限定 🔸【三文魚碟限時送】名次計算以壽司郎系統之點餐時間為準，而非送餐時間；由於需要時間作檢查，送餐時間或會有所延誤 🔸【三文魚碟限時送】贈送之「三文魚壽司碟」會隨下單之「生三文",
+          "dateConfidence": "ambiguous",
+          "dateReviewReason": "A nearby sale period could not be confidently associated with this item.",
+          "priceText": "$3",
+          "priceSource": "ambiguous-caption",
+          "priceConfidence": "ambiguous-currency"
+        }
+      ],
+      "reviewReasons": [
+        "A price was present without an explicit HKD marker; its numeric value was not imported.",
+        "Dates appeared in a multi-item caption without item or promotion section markers; item dates were left unset for review.",
+        "Instagram-derived menu changes require human review before publishing.",
+        "No item-specific sale dates were confidently available; verify dates manually.",
+        "Only public caption text and exposed image URLs are extracted; text inside carousel images is not OCRed."
+      ],
+      "observedAt": "2026-12-14T10:17:52+08:00",
+      "discoverySources": [
+        "instagram-profile"
+      ]
+    }
+  ]
 }
