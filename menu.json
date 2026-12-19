@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "region": "hk",
   "currency": "HKD",
-  "updatedAt": "2026-12-03",
+  "updatedAt": "2026-12-19",
   "source": [
     "https://sushirohk.com.hk/tc/menu.php?cid=11&wid=5",
     "https://sushirohk.com.hk/tc/menu.php?cid=13&wid=5",
@@ -200,11 +200,6 @@
         "price": 17
       },
       {
-        "id": "choco_montblanc",
-        "name": "朱古力蒙布朗蛋糕",
-        "price": 17
-      },
-      {
         "id": "milk_soft_cream_cookie",
         "name": "牛奶味軟雪糕(有曲奇)",
         "price": 18
@@ -240,8 +235,8 @@
         "price": 27
       },
       {
-        "id": "item_15b7906677",
-        "name": "美粒果酷兒@白提子汁飲品",
+        "id": "item_5f3175eefd",
+        "name": "美粒果酷兒白提子汁飲品",
         "price": 6
       }
     ],
