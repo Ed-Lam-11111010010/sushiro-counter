@@ -324,6 +324,9 @@ def validate_promotion_data(data: dict[str, object]) -> None:
             if item_status not in valid_statuses:
                 raise ValueError(f"Invalid promotion item verification status: {item_id}")
             validate_withdrawal(item.get("withdrawal"), start_date, item_id)
+            display_until = parse_iso_date(item.get("displayUntil"), f"displayUntil for {item_id}", allow_none=True)
+            if display_until is not None and display_until < start_date:
+                raise ValueError(f"Promotion item display window ends before it starts: {item_id}")
             item_ids.add(item_id)
 
 
@@ -343,6 +346,12 @@ def validate_withdrawal(value: object, start: date | None, label: str) -> None:
 def withdrawn(entry: dict, today: date) -> bool:
     record = entry.get("withdrawal")
     return isinstance(record, dict) and date.fromisoformat(record["effectiveDate"]) <= today
+
+
+def display_elapsed(item: dict, today: date) -> bool:
+    """displayUntil is our own listing limit, not an official end date."""
+    value = item.get("displayUntil")
+    return isinstance(value, str) and date.fromisoformat(value) < today
 
 
 def load_promotion_data() -> tuple[dict[str, object], bool]:
@@ -389,7 +398,8 @@ def active_promotion_categories(data: dict[str, object], today: date) -> dict[st
                 "price": item["price"],
             }
             for item in promotion["items"]
-            if isinstance(item, dict) and item.get("verificationStatus") == "verified" and not withdrawn(item, today)
+            if isinstance(item, dict) and item.get("verificationStatus") == "verified"
+            and not withdrawn(item, today) and not display_elapsed(item, today)
         ]
         if verified_items:
             categories[category] = verified_items

@@ -72,6 +72,7 @@ def production_policy_fixture(enabled: bool) -> dict:
         "killSwitch": not enabled,
         "approvedPolicyVersion": result["policyVersion"] if enabled else None,
     })
+    result["unattended"].update({"enabled": False, "approvedPolicyVersion": None})
     return result
 
 
@@ -161,6 +162,70 @@ class InstagramAutoPublishTests(unittest.TestCase):
         blocked = evaluate(mentioned_doc, page=mentioned_page)
         self.assertEqual(blocked["preview"]["summary"]["eligibleItems"], 0)
         self.assertIn("public_post_author_not_verified", blocked["preview"]["decisions"][0]["reasons"])
+
+    LISTING = ("sushiro.hk 建立於 November 18, 2026 : 📅販售期間：11月18日～售完即止 🐟芥末三文魚海苔包｜$12 "
+               "🔸 限定商品於全線分店有售 🔸 期間限定商品數量有限，售完即止")
+    IMAGE = "https://scontent.cdninstagram.com/a.jpg"
+
+    def listing(self, caption, *, as_of=AS_OF, **kwargs):
+        document, page = make_fixture(caption, post_id="LISTING01", image_url=self.IMAGE)
+        return evaluate(document, page=page, as_of=as_of, **kwargs)
+
+    def test_caption_listing_publishes_open_ended_item_with_our_own_display_limit(self):
+        result = self.listing(self.LISTING)
+        [promotion] = result["preview"]["eligiblePromotions"]
+        [item] = promotion["items"]
+        self.assertEqual((item["name"], item["price"]), ("芥末三文魚海苔包", 12))
+        self.assertIsNone(promotion["endDate"])
+        self.assertIn("售完即止", promotion["category"])
+        self.assertEqual(item["displayUntil"], "2026-12-17")
+        for day, shown in ((date(2026, 12, 17), True), (date(2026, 12, 18), False)):
+            active = update_menu.active_promotion_categories(result["nextPromotions"], day)
+            self.assertEqual(promotion["category"] in active, shown)
+
+        disabled = copy.deepcopy(read_base_inputs()[0])
+        disabled["captionListing"]["enabled"] = False
+        self.assertEqual(self.listing(self.LISTING, policy=disabled)["preview"]["summary"]["eligibleItems"], 0)
+
+    def test_caption_listing_rejects_conditions_restrictions_and_missing_evidence(self):
+        for label, caption in {
+            "add-on elsewhere": self.LISTING + " 🧡三文魚碟加購 $39",
+            "set elsewhere": self.LISTING + " 套裝優惠",
+            "branch limit": self.LISTING + " 只限指定分店",
+            "no all-HK statement": self.LISTING.replace("限定商品於全線分店有售", "詳情請向店員查詢"),
+            "no start date": self.LISTING.replace("📅販售期間：11月18日～售完即止 ", ""),
+            "price in prose": self.LISTING.replace("｜$12", " 只要 $12"),
+        }.items():
+            with self.subTest(label):
+                self.assertEqual(self.listing(caption)["preview"]["summary"]["eligibleItems"], 0)
+        late = self.listing(self.LISTING, as_of=datetime(2026, 12, 18, 12, tzinfo=detector.HONG_KONG_TZ))
+        self.assertIn("display_window_elapsed", late["preview"]["decisions"][0]["reasons"])
+
+    def test_unattended_limit_defers_extra_items_and_ignores_evidence_only_refreshes(self):
+        rows = " ".join(f"🐟測試壽司{name}｜${price}" for name, price in (("甲", 11), ("乙", 12), ("丙", 13), ("丁", 14), ("戊", 15)))
+        caption = self.LISTING.replace("🐟芥末三文魚海苔包｜$12", rows)
+        _, current, menu = read_base_inputs()
+        original = copy.deepcopy(current)
+        added = []
+        for expected in (3, 2, 0):
+            result = self.listing(caption, promotions=current, menu=menu)
+            limited = autopublish.limit_unattended_additions(result, current, maximum_items=3)
+            self.assertEqual(autopublish.unattended_addition_reasons(limited, current, allow_new=True), [])
+            before = {item["id"] for row in current["promotions"] for item in row["items"]}
+            new = [item["id"] for row in limited["nextPromotions"]["promotions"] for item in row["items"] if item["id"] not in before]
+            self.assertEqual(len(new), expected)
+            self.assertEqual(limited["diff"]["wouldChangePromotions"], bool(expected))
+            added += new
+            current = limited["nextPromotions"]
+        self.assertEqual(len(set(added)), 5)
+        self.assertEqual(current["promotions"][:len(original["promotions"])], original["promotions"])
+
+        tampered = copy.deepcopy(result)
+        tampered["nextPromotions"] = copy.deepcopy(current)
+        tampered["nextPromotions"]["promotions"][0]["items"][0]["price"] += 1
+        limited = autopublish.limit_unattended_additions(tampered, current, maximum_items=3)
+        self.assertIn("unattended_existing_item_changed_or_removed",
+                      autopublish.unattended_addition_reasons(limited, current, allow_new=True))
 
     def test_contextual_hkd_requires_real_author_and_uses_refreshed_price(self):
         document, page = make_fixture(CAPTION.replace("HK$22", "$22"), post_id="PILOTHK02")
@@ -534,7 +599,8 @@ class InstagramAutoPublishTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            policy, promotions, menu = read_base_inputs()
+            _, promotions, menu = read_base_inputs()
+            policy = production_policy_fixture(False)
             paths = {
                 "candidates_path": root / "candidates.json",
                 "policy_path": root / "policy.json",

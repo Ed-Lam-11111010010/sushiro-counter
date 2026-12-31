@@ -119,6 +119,14 @@
 
 ### Instagram 候選的自動核證預覽
 
+**現行規則（`sushiro-instagram-autopublish-v3`，2026-12-31 由 repository 擁有者批准，取代下文較舊的描述）：**
+
+- 官方貼文文案有「菜名｜價錢」、明確開始日期、全線分店供應及「售完即止」（或結束日期）時，毋須圖片 OCR 亦可自動上架。
+- 文案任何位置提及加購、套裝、贈品或指定分店，整篇貼文都不會自動上架。圖片內的限制不會被讀取。
+- 沒有官方結束日期的商品只顯示 30 日（由開始日起計），以 item 的 `displayUntil` 記錄；這是本網站的顯示期限，不是官方結束日期。
+- 無人值守模式每次最多新增 3 項，其餘留待下次；不會改價或移除既有項目。
+- 緊急停用：把 repository variable `SUSHIRO_INSTAGRAM_AUTOPUBLISH_KILL_SWITCH` 設為 `true`。
+
 `scripts/instagram_autopublish.py` 是獨立於 review-only detector 的政策引擎。預設只產生 `data/autopublish_preview.json` 及 `data/autopublish_diff.json`；它不會改寫 `data/promotions.json`。只有公開作者 metadata、未變更的貼文 fingerprint、近 24 小時觀察紀錄、明確 HK$／HKD 價格、可對應的商品日期、售賣條件、全港分店證據及非重複食品／飲品全部通過時，候選才會出現在乾跑的 promotion preview。缺少或互相矛盾的證據會隔離並列出原因。
 
 本地 2026-11-19 公開 HTML 掃描、候選核證結果及 promotion diff 分別保存在 [`data/instagram_autopublish_live_scan_2026-11-19.json`](data/instagram_autopublish_live_scan_2026-11-19.json)、[`data/autopublish_preview.json`](data/autopublish_preview.json) 及 [`data/autopublish_diff.json`](data/autopublish_diff.json)，供審查比較。

@@ -1015,19 +1015,23 @@ class ReleaseTests(unittest.TestCase):
                 self.assertEqual(stopped.returncode, 2, stopped.stdout + stopped.stderr)
                 self.assertIn("environment_kill_switch_active", json.loads(stopped.stdout)["findings"])
 
-    def test_checked_in_production_path_is_dormant_for_both_release_modes(self):
+    def test_checked_in_policy_still_needs_every_repository_variable(self):
         config = policy.read_json(policy.POLICY_PATH)
-        self.assertIs(config["productionEnabled"], False)
-        self.assertIs(config["killSwitch"], True)
-        self.assertIsNone(config["approvedPolicyVersion"])
-        self.assertIs(config["unattended"]["enabled"], False)
-        self.assertIsNone(config["unattended"]["approvedPolicyVersion"])
-        for mode in ("supervised", "unattended"):
-            reasons = policy.production_gate_reasons(config, {}, mode=mode)
-            self.assertIn("policy_production_flag_disabled", reasons)
-            self.assertIn("policy_kill_switch_active", reasons)
-            self.assertIn("environment_feature_flag_disabled", reasons)
-            self.assertIn("environment_kill_switch_active", reasons)
+        policy.validate_policy(config)
+        self.assertEqual(config["captionListing"], {"enabled": True, "displayDays": 30})
+        workflow = (release.ROOT / ".github/workflows/instagram-autopublish.yml").read_text(encoding="utf-8")
+        self.assertIn(f"POLICY_VERSION: {config['policyVersion']}\n", workflow)
+        approved = {
+            "SUSHIRO_INSTAGRAM_AUTOPUBLISH_ENABLED": "true",
+            "SUSHIRO_INSTAGRAM_AUTOPUBLISH_KILL_SWITCH": "false",
+            "SUSHIRO_INSTAGRAM_AUTOPUBLISH_APPROVED_POLICY_VERSION": config["policyVersion"],
+            "SUSHIRO_INSTAGRAM_UNATTENDED_ENABLED": "true",
+            "SUSHIRO_INSTAGRAM_UNATTENDED_APPROVED_POLICY_VERSION": config["unattended"]["policyVersion"],
+        }
+        self.assertEqual(policy.production_gate_reasons(config, approved, mode="unattended"), [])
+        for name in approved:
+            closed = {key: value for key, value in approved.items() if key != name}
+            self.assertTrue(policy.production_gate_reasons(config, closed, mode="unattended"), name)
 
     def test_pages_readback_checks_revision_and_served_menu_and_promotion_bytes(self):
         import shutil

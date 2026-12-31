@@ -1,5 +1,13 @@
 # Instagram release hardening: Phase 3
 
+> **Update 2026-12-31:** the owner approved policy `sushiro-instagram-autopublish-v3` with
+> unattended policy `sushiro-instagram-unattended-v2`. Literal caption listings may publish
+> without carousel OCR or an end date, open-ended items are listed for 30 days
+> (`displayUntil`), new promotions are allowed, and each run adds at most three items.
+> The policy file is now armed; repository variables, `SUSHIRO_RELEASE_CONTROLS_TOKEN` and
+> the master-only environment are the remaining gates. Text below that describes closed
+> policy flags or a required pull-request review is historical.
+
 Status recorded 2026-12-04. This experimental branch still has
 `productionEnabled: false` and `killSwitch: true`. No Instagram item has been
 written to the production menu or merged to `master` by this work; PR #29 already

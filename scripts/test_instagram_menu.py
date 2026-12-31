@@ -96,6 +96,20 @@ class InstagramParserTests(unittest.TestCase):
                 self.assertEqual(f"{marker}39", items[0]["priceEvidenceQuote"])
                 self.assertEqual(39 if marker == "HK$" else None, items[0].get("price"))
 
+    def test_single_price_directly_followed_by_the_only_sale_period_is_dated(self):
+        caption = "🍮焦糖慕絲蛋糕｜$27 📅販售期間：12月17日～售完即止 🪞鏡面焦糖"
+        for text, start in ((caption, "2026-12-17"), (caption.replace("📅", "🍣炙燒三文魚｜$17 📅"), None)):
+            items, _ = detector.parse_caption_items(
+                text, "https://www.instagram.com/p/DhM5CxrxWzo/",
+                published_date=date(2026, 12, 20), today=date(2026, 12, 20))
+            self.assertEqual(items[0].get("startDate"), start)
+
+    def test_decorative_banner_punctuation_is_not_part_of_the_name(self):
+        for text, name in (("＼冬日限定／ 大型生松葉蟹腳｜$48", "大型生松葉蟹腳"), ("✨【梳乎厘芭菲｜$38", "梳乎厘芭菲"),
+                           ("🐟「悶絕」鮫拖羅｜$34", "「悶絕」鮫拖羅")):
+            items, _ = detector.parse_caption_items(text, "https://www.instagram.com/p/DgeivWENPRp/")
+            self.assertEqual([item["name"] for item in items], [name])
+
     def test_ambiguous_price_is_not_imported_as_zero_or_hkd(self):
         candidate = detector.make_candidate(
             POST_URL,

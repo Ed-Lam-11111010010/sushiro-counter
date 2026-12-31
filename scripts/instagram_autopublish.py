@@ -153,12 +153,20 @@ def validate_policy(policy: dict[str, object]) -> None:
     providers = policy.get("trustedOcrProviders")
     if not isinstance(providers, list) or any(not isinstance(entry, str) or not entry.strip() for entry in providers):
         raise ValueError("trustedOcrProviders must be a list of non-empty provider identifiers")
+    listing = policy.get("captionListing")
+    if listing is not None and (
+        not isinstance(listing, dict) or not isinstance(listing.get("enabled"), bool)
+        or isinstance(listing.get("displayDays"), bool) or not isinstance(listing.get("displayDays"), int)
+        or not 1 <= listing["displayDays"] <= 90
+    ):
+        raise ValueError("captionListing needs a boolean enabled flag and 1-90 displayDays")
     unattended = policy.get("unattended")
     if (not isinstance(unattended, dict) or not isinstance(unattended.get("enabled"), bool)
             or not isinstance(unattended.get("policyVersion"), str)
             or not unattended["policyVersion"].strip()
             or (unattended.get("approvedPolicyVersion") is not None
                 and unattended.get("approvedPolicyVersion") != unattended["policyVersion"])
+            or not isinstance(unattended.get("allowNewPromotions", False), bool)
             or isinstance(unattended.get("maximumItemsPerRun"), bool)
             or not isinstance(unattended.get("maximumItemsPerRun"), int)
             or not 1 <= unattended["maximumItemsPerRun"] <= 3):
@@ -636,6 +644,26 @@ def _evaluate_item(
         price_source = "official-hk-context"
         price_confidence = "inferred-hkd-from-official-account"
         price_quote = context_text
+    listing = policy.get("captionListing") or {}
+    live_caption = detector.caption_body(str(fresh_post.get("caption", ""))) if fresh_post else ""
+    # Owner-approved rule: a literal "name｜price" row in the official caption may
+    # list without carousel OCR or an end date. Any purchase condition or branch
+    # restriction anywhere in the caption disqualifies the whole post.
+    caption_listing = bool(
+        listing.get("enabled") is True
+        and not campaign_label
+        and price_source in {"caption", "official-hk-context"}
+        and live_item_for_context is not None
+        and verified_author_field
+        and not live_error
+        and re.search(
+            re.escape(name) + r"\s*[｜|]\s*" + re.escape(str(item.get("priceEvidenceQuote") or "")) + r"$",
+            detector.normalize(str(live_item_for_context.get("priceEvidenceText", ""))),
+        )
+        and item.get("priceEvidenceQuote")
+        and not RESTRICTION_RE.search(live_caption)
+        and not UNSUPPORTED_PACKAGE_RE.search(live_caption)
+    )
     verified_source_url: str | None = None
     if not official_hk_context and (
         price_confidence == "ambiguous-currency" or (
@@ -736,10 +764,15 @@ def _evaluate_item(
             reasons.append("caption_date_conflict")
     if end_date and start_date and end_date < start_date:
         reasons.append("promotion_end_before_start")
-    if price_source == "official-hk-context" and end_date is None and not campaign_caption_confirmed:
+    if price_source == "official-hk-context" and end_date is None and not (campaign_caption_confirmed or caption_listing):
         reasons.append("pilot_context_hkd_requires_fixed_end_date")
     if end_date and end_date < as_of.date():
         reasons.append("promotion_expired")
+    display_until = None
+    if start_date and end_date is None and listing.get("enabled") is True:
+        display_until = start_date + timedelta(days=int(listing["displayDays"]) - 1)
+        if display_until < as_of.date():
+            reasons.append("display_window_elapsed")
     availability_text = str(item.get("availabilityEvidenceText") or item.get("dateEvidenceText") or "")
     supply_condition = item.get("supplyCondition")
     if supply_condition == "until-sold-out":
@@ -772,12 +805,17 @@ def _evaluate_item(
 
     # This narrow exception uses complete literal caption rows and footer,
     # never image contents or OCR for the named campaign.
-    if post.get("imageUrls") and policy.get("requireCompleteCarouselOcr") and not campaign_caption_confirmed:
+    if post.get("imageUrls") and policy.get("requireCompleteCarouselOcr") and not (campaign_caption_confirmed or caption_listing):
         if not ocr_post or ocr_post.get("coverageComplete") is not True:
             reasons.append("carousel_media_not_fully_ocr_verified")
     campaign_key = (
         f"campaign-{json_digest([campaign_label, start_value])[:16]}" if campaign_caption_confirmed else post_id
     )
+    group_label = campaign_label if campaign_caption_confirmed else None
+    if caption_listing:
+        # Same-start items share one menu category instead of one per post.
+        campaign_key = f"new-items-to-{end_value}" if end_value else "new-items"
+        group_label = f"Instagram新品・至{end_value}" if end_value else "Instagram新品・售完即止"
     expected_promotion_id = f"instagram-{campaign_key}-{start_value}" if campaign_caption_confirmed and start_value else None
     reasons.extend(_catalog_conflict(
         {**item, "price": price},
@@ -820,7 +858,8 @@ def _evaluate_item(
         "item": item,
         "postId": post_id,
         "campaignKey": campaign_key,
-        "campaignLabel": campaign_label if campaign_caption_confirmed else None,
+        "campaignLabel": group_label,
+        "displayUntil": display_until.isoformat() if display_until else None,
         "itemId": stable_item_id,
         "name": name,
         "itemType": item_type,
@@ -880,6 +919,7 @@ def build_promotions(eligible: list[dict[str, object]], policy_version: str) -> 
                 "price": record["price"],
                 "verificationStatus": "verified",
                 "verificationEvidence": record["priceEvidence"],
+                **({"displayUntil": record["displayUntil"]} if record.get("displayUntil") else {}),
                 **({"saleEvidence": {"startDateText": record["dateEvidenceText"],
                                      "branchText": record["branchEvidenceText"],
                                      "stockText": record["availabilityEvidenceText"]}} if label else {}),
@@ -899,7 +939,8 @@ def build_promotions(eligible: list[dict[str, object]], policy_version: str) -> 
             "items": items,
             **({"supplyCondition": supply, "branchScope": "all-hk",
                 "campaignKey": post_id, "campaignLabel": label,
-                "lifecycle": {"revalidationIntervalDays": 1}} if label else {}),
+                **({"lifecycle": {"revalidationIntervalDays": 1}} if supply == "until-sold-out" else {})}
+               if label else {}),
             "verificationAudit": {
                 "method": "evidence-gated-instagram-policy",
                 "policyVersion": policy_version,
@@ -991,6 +1032,33 @@ def merge_campaign_extension(existing: dict[str, object], proposed: dict[str, ob
     merged_audit["sourceHistory"] = history
     merged["verificationAudit"] = merged_audit
     return merged, added, conflicts
+
+
+def promotion_diff(promotions: dict[str, object], next_promotions: dict[str, object], policy_version: object) -> dict[str, object]:
+    return {
+        "schemaVersion": 1,
+        "mode": "dry-run",
+        "policyVersion": policy_version,
+        "promotionsPath": "data/promotions.json",
+        "beforeSha256": json_digest(promotions),
+        "proposedSha256": json_digest(next_promotions),
+        "wouldChangePromotions": next_promotions != promotions,
+        "addedPromotionIds": sorted(
+            {str(p.get("id")) for p in next_promotions.get("promotions", [])}
+            - {str(p.get("id")) for p in promotions.get("promotions", [])}
+        ),
+        "removedPromotionIds": sorted(
+            {str(p.get("id")) for p in promotions.get("promotions", [])}
+            - {str(p.get("id")) for p in next_promotions.get("promotions", [])}
+        ),
+        "updatedVerifiedPromotionIds": sorted(
+            str(p.get("id")) for p in next_promotions.get("promotions", [])
+            if str(p.get("id")) in {str(old.get("id")) for old in promotions.get("promotions", [])}
+            and p != next((old for old in promotions.get("promotions", []) if old.get("id") == p.get("id")), None)
+        ),
+        "existingPromotionCount": len(promotions.get("promotions", [])),
+        "proposedPromotionCount": len(next_promotions.get("promotions", [])),
+    }
 
 
 def evaluate_candidates(
@@ -1247,30 +1315,7 @@ def evaluate_candidates(
         "decisions": sorted(decisions, key=lambda entry: (str(entry.get("postId", "")), str(entry.get("itemName", "")), str(entry.get("candidateItemId", "")))),
         "eligiblePromotions": proposed_promotions,
     }
-    diff = {
-        "schemaVersion": 1,
-        "mode": "dry-run",
-        "policyVersion": policy["policyVersion"],
-        "promotionsPath": "data/promotions.json",
-        "beforeSha256": json_digest(promotions),
-        "proposedSha256": json_digest(next_promotions),
-        "wouldChangePromotions": next_promotions != promotions,
-        "addedPromotionIds": sorted(
-            {str(p.get("id")) for p in next_promotions.get("promotions", [])}
-            - {str(p.get("id")) for p in promotions.get("promotions", [])}
-        ),
-        "removedPromotionIds": sorted(
-            {str(p.get("id")) for p in promotions.get("promotions", [])}
-            - {str(p.get("id")) for p in next_promotions.get("promotions", [])}
-        ),
-        "updatedVerifiedPromotionIds": sorted(
-            str(p.get("id")) for p in next_promotions.get("promotions", [])
-            if str(p.get("id")) in {str(old.get("id")) for old in promotions.get("promotions", [])}
-            and p != next((old for old in promotions.get("promotions", []) if old.get("id") == p.get("id")), None)
-        ),
-        "existingPromotionCount": len(promotions.get("promotions", [])),
-        "proposedPromotionCount": len(next_promotions.get("promotions", [])),
-    }
+    diff = promotion_diff(promotions, next_promotions, policy["policyVersion"])
     return {"preview": preview, "diff": diff, "nextPromotions": next_promotions}
 
 
@@ -1307,8 +1352,42 @@ def production_gate_reasons(
     return reasons
 
 
-def unattended_addition_reasons(result: dict[str, object], current: dict[str, object], *, maximum_items: int = 3) -> list[str]:
-    """Permit only evidence-backed additive items in one already verified HK campaign."""
+def limit_unattended_additions(result: dict[str, object], current: dict[str, object], *, maximum_items: int) -> dict[str, object]:
+    """Keep at most maximum_items new items; the rest wait for the next run.
+
+    Evidence-only refreshes of an existing campaign are dropped because they do not
+    change the menu. Any other change is left in place for the safety gate to reject.
+    """
+    result = copy.deepcopy(result)
+    old = {str(row.get("id")): row for row in current.get("promotions", [])}
+    remaining = maximum_items
+    rows = []
+    for row in result["nextPromotions"]["promotions"]:
+        before = old.get(str(row.get("id")))
+        if row == before:
+            rows.append(row)
+            continue
+        known = {str(item.get("id")) for item in before.get("items", [])} if before else set()
+        kept = [item for item in row["items"] if str(item.get("id")) in known]
+        added = [item for item in row["items"] if str(item.get("id")) not in known][:remaining]
+        remaining -= len(added)
+        if added:
+            rows.append({**row, "items": kept + added})
+        elif before is not None:
+            rows.append(copy.deepcopy(before) if kept == before.get("items", []) else row)
+    limited = {**result["nextPromotions"], "promotions": rows}
+    if rows == current.get("promotions", []):
+        limited = copy.deepcopy(current)
+    result["nextPromotions"] = limited
+    result["diff"] = promotion_diff(current, limited, result["diff"]["policyVersion"])
+    result["preview"]["eligiblePromotions"] = [row for row in rows if row != old.get(str(row.get("id")))]
+    return result
+
+
+def unattended_addition_reasons(
+    result: dict[str, object], current: dict[str, object], *, maximum_items: int = 3, allow_new: bool = False,
+) -> list[str]:
+    """Permit only evidence-backed additive items in verified all-HK promotions."""
     if not result.get("diff", {}).get("wouldChangePromotions"):
         return []
     old_rows = current.get("promotions", [])
@@ -1316,14 +1395,18 @@ def unattended_addition_reasons(result: dict[str, object], current: dict[str, ob
     old = {str(row.get("id")): row for row in old_rows if isinstance(row, dict)}
     new = {str(row.get("id")): row for row in new_rows if isinstance(row, dict)}
     reasons: set[str] = set()
-    if old.keys() != new.keys():
+    created = sorted(new.keys() - old.keys())
+    if old.keys() - new.keys() or (created and not allow_new):
         reasons.add("unattended_new_or_withdrawn_promotion")
     changed = [key for key in old.keys() & new.keys() if old[key] != new[key]]
-    if len(changed) != 1:
+    if not allow_new and len(changed) != 1:
         reasons.add("unattended_requires_one_existing_campaign")
+    total_additions = 0
     decisions = result.get("preview", {}).get("decisions", [])
-    for promotion_id in changed:
-        before, after = old[promotion_id], new[promotion_id]
+    for promotion_id in changed + (created if allow_new else []):
+        after = new[promotion_id]
+        # A new promotion has no history to preserve; every item in it is an addition.
+        before = old.get(promotion_id) or {**after, "items": [], "sourceUrls": []}
         if before.get("verificationStatus") != "verified" or before.get("branchScope") != "all-hk":
             reasons.add("unattended_campaign_not_verified_all_hk")
         if any(before.get(key) != after.get(key) for key in before.keys() | after.keys()
@@ -1355,7 +1438,8 @@ def unattended_addition_reasons(result: dict[str, object], current: dict[str, ob
         old_names = {normalize_name(str(item.get("name", ""))) for item in before_items.values()}
         if any(normalize_name(str(item.get("name", ""))) in old_names for item in additions):
             reasons.add("unattended_duplicate_existing_item")
-        if not additions or len(additions) > maximum_items:
+        total_additions += len(additions)
+        if not additions or total_additions > maximum_items:
             reasons.add("unattended_addition_batch_out_of_bounds")
         for item in additions:
             if item.get("withdrawal") or item.get("status") == "withdrawn":

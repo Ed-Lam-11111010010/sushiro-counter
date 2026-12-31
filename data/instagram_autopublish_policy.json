@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "policyVersion": "sushiro-instagram-autopublish-v2",
-  "productionEnabled": false,
-  "killSwitch": true,
-  "approvedPolicyVersion": null,
+  "policyVersion": "sushiro-instagram-autopublish-v3",
+  "productionEnabled": true,
+  "killSwitch": false,
+  "approvedPolicyVersion": "sushiro-instagram-autopublish-v3",
   "sourceAccount": "sushiro.hk",
   "priceBoundsHKD": {
     "minimum": 1,
@@ -12,8 +12,8 @@
   "minimumOcrConfidence": 0.99,
   "trustedOcrProviders": [],
   "maximumEvidenceAgeHours": 24,
-  "maximumItemsPerRun": 24,
-  "maximumItemsPerCampaign": 12,
+  "maximumItemsPerRun": 60,
+  "maximumItemsPerCampaign": 30,
   "maximumPromotionsPerRun": 5,
   "fuzzyNameMatchThreshold": 0.92,
   "requireCompleteCarouselOcr": true,
@@ -37,10 +37,15 @@
     "特盛海灣貝海苔包配飛魚子"
   ],
   "allowOfficialHkDollarContext": true,
+  "captionListing": {
+    "enabled": true,
+    "displayDays": 30
+  },
   "unattended": {
-    "enabled": false,
-    "policyVersion": "sushiro-instagram-unattended-v1",
-    "approvedPolicyVersion": null,
+    "enabled": true,
+    "policyVersion": "sushiro-instagram-unattended-v2",
+    "approvedPolicyVersion": "sushiro-instagram-unattended-v2",
+    "allowNewPromotions": true,
     "maximumItemsPerRun": 3
   }
 }

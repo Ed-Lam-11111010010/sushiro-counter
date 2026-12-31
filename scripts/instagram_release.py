@@ -697,8 +697,10 @@ def main() -> None:
                                         as_of=now, instagram_fetcher=fetcher)
     if args.mode == "release" and release_mode == "unattended":
         unattended = config.get("unattended", {})
+        maximum = int(unattended.get("maximumItemsPerRun", 0))
+        result = policy.limit_unattended_additions(result, current, maximum_items=maximum)
         reasons = policy.unattended_addition_reasons(
-            result, current, maximum_items=int(unattended.get("maximumItemsPerRun", 0))
+            result, current, maximum_items=maximum, allow_new=unattended.get("allowNewPromotions") is True,
         )
         if reasons:
             raise PermissionError(", ".join(reasons))

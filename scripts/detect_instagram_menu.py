@@ -409,7 +409,10 @@ def candidate_item_id(post_url: str, name: str) -> str:
 def clean_item_name(value: str) -> str:
     value = normalize(value)
     value = re.sub(r"[\ufe0e\ufe0f\u200d]", "", value)
-    value = re.sub(r"^[\s•·*#\-–—:：|,，。;；]+", "", value)
+    value = re.sub(r"^[\s•·*#\-–—:：|,，。;；／/]+", "", value)
+    value = re.sub(r"^＼[^＼／]*／\s*", "", value)
+    if value.startswith("【") and "】" not in value:
+        value = value[1:]
     if "：" in value:
         value = value.rsplit("：", 1)[-1]
     elif ":" in value:
@@ -589,6 +592,9 @@ def associate_sale_periods(
                 index for index in range(next_index, len(price_matches))
                 if price_matches[index].start() < forward_end
             ]
+        elif len(price_matches) == len(period_markers) == 1 and not previous_has_section_boundary:
+            # One price directly followed by the only sale period: nothing else it could describe.
+            target_indices = [0]
         elif previous_index is not None:
             ambiguous_items.add(previous_index)
             reasons.append("A sale-period marker could not be confidently assigned to an item; the nearby item remains undated for review.")
