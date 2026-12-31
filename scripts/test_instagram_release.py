@@ -28,9 +28,17 @@ EXPECTED = {
     "寒鰤魚配柚子醋啫喱拌麻油蘿蔔蓉": 22, "寒鰤魚腩": 17, "柚子胡椒炸軟殼蝦天婦羅": 25,
 }
 
+# Live menu data changes with every automatic release, so these tests use a snapshot.
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
+
 
 class ReleaseTests(unittest.TestCase):
     def setUp(self):
+        for name, file in (("PROMOTIONS_PATH", "release-baseline-promotions.json"),
+                           ("MENU_PATH", "release-baseline-menu.json")):
+            patcher = patch.object(policy, name, FIXTURES / file)
+            patcher.start()
+            self.addCleanup(patcher.stop)
         self.document, self.pages = release.fixture_document()
         self.menu = policy.read_json(policy.MENU_PATH)
         self.promotions = policy.read_json(policy.PROMOTIONS_PATH)
