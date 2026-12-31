@@ -59,8 +59,9 @@ def make_fixture(caption=CAPTION, *, post_id="SAFE123", image_url=None):
 
 def read_base_inputs():
     policy = autopublish.read_json(ROOT / "data" / "instagram_autopublish_policy.json")
-    promotions = autopublish.read_json(ROOT / "data" / "promotions.json")
-    menu = autopublish.read_json(ROOT / "menu.json")
+    # Live menu data changes with every automatic release, so tests use a snapshot.
+    promotions = autopublish.read_json(ROOT / "scripts/fixtures/release-baseline-promotions.json")
+    menu = autopublish.read_json(ROOT / "scripts/fixtures/release-baseline-menu.json")
     return policy, promotions, menu
 
 
