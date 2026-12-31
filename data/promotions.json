@@ -481,8 +481,133 @@
         ]
       },
       "verificationStatus": "verified"
+    },
+    {
+      "announcementDate": "2026-12-16",
+      "availability": "售完即止；分店供應以官方公告為準。",
+      "branchScope": "all-hk",
+      "campaignKey": "new-items",
+      "campaignLabel": "Instagram新品・售完即止",
+      "category": "期間限定・Instagram新品・售完即止・2026-12-17",
+      "endDate": null,
+      "id": "instagram-new-items-2026-12-17",
+      "items": [
+        {
+          "displayUntil": "2027-01-15",
+          "id": "ig_new-items_a703a4c32e",
+          "name": "平政",
+          "price": 17,
+          "saleEvidence": {
+            "branchText": "限定商品 12 月 17 日（四）起，於全線分店有售 🔸 期間限定商品數量有限，售完即止 🔸 詳情請向店員查詢 ———————————————————————— 壽司郎",
+            "startDateText": "12月17日 〜售完即止",
+            "stockText": "12月17日 〜售完即止"
+          },
+          "verificationEvidence": {
+            "authorEvidence": {
+              "account": "sushiro.hk",
+              "confidence": "high",
+              "evidenceText": "sushiro.hk 建立於",
+              "sourceField": "og:description"
+            },
+            "captionSha256": "65d1a058b99e2a94e7161e73e640bad1d155fe23b068f3387c5d8cc9b14d085d",
+            "currencyInference": "trusted-HK-official-account-context; not-explicit-HKD",
+            "nameAndPriceEvidence": "月17日〜售完即止 🐟平政｜$17",
+            "source": "official-hk-context",
+            "sourceUrl": "https://www.instagram.com/p/DhAVq_clNQc/",
+            "text": "$17"
+          },
+          "verificationStatus": "verified"
+        },
+        {
+          "displayUntil": "2027-01-15",
+          "id": "ig_new-items_751cba7663",
+          "name": "水煮松葉蟹腳海苔包",
+          "price": 22,
+          "saleEvidence": {
+            "branchText": "限定商品 12 月 17 日（四）起，於全線分店有售 🔸 期間限定商品數量有限，售完即止 🔸 詳情請向店員查詢 ———————————————————————— 壽司郎",
+            "startDateText": "12月17日 〜售完即止",
+            "stockText": "12月17日 〜售完即止"
+          },
+          "verificationEvidence": {
+            "authorEvidence": {
+              "account": "sushiro.hk",
+              "confidence": "high",
+              "evidenceText": "sushiro.hk 建立於",
+              "sourceField": "og:description"
+            },
+            "captionSha256": "65d1a058b99e2a94e7161e73e640bad1d155fe23b068f3387c5d8cc9b14d085d",
+            "currencyInference": "trusted-HK-official-account-context; not-explicit-HKD",
+            "nameAndPriceEvidence": "味鯖魚一貫點夠！😋 🦀水煮松葉蟹腳海苔包｜$22",
+            "source": "official-hk-context",
+            "sourceUrl": "https://www.instagram.com/p/DhAVq_clNQc/",
+            "text": "$22"
+          },
+          "verificationStatus": "verified"
+        },
+        {
+          "displayUntil": "2027-01-15",
+          "id": "ig_new-items_38fa7d132d",
+          "name": "焦糖馬斯卡彭慕絲蛋糕",
+          "price": 27,
+          "saleEvidence": {
+            "branchText": "限定商品 12 月 17 日（四）起，於全線分店有售 🔸 期間限定商品數量有限，售完即止 🔸 詳情請向店員查詢 ———————————————————————— 壽司郎",
+            "startDateText": "12月17日 〜售完即止",
+            "stockText": "12月17日 〜售完即止"
+          },
+          "verificationEvidence": {
+            "authorEvidence": {
+              "account": "sushiro.hk",
+              "confidence": "high",
+              "evidenceText": "sushiro.hk 建立於",
+              "sourceField": "og:description"
+            },
+            "captionSha256": "65d1a058b99e2a94e7161e73e640bad1d155fe23b068f3387c5d8cc9b14d085d",
+            "currencyInference": "trusted-HK-official-account-context; not-explicit-HKD",
+            "nameAndPriceEvidence": "，組成惹味海苔包！ 🍮焦糖馬斯卡彭慕絲蛋糕｜$27",
+            "source": "official-hk-context",
+            "sourceUrl": "https://www.instagram.com/p/DhAVq_clNQc/",
+            "text": "$27"
+          },
+          "verificationStatus": "verified"
+        }
+      ],
+      "lifecycle": {
+        "revalidationIntervalDays": 1
+      },
+      "sourceUrls": [
+        "https://www.instagram.com/p/DhAVq_clNQc/"
+      ],
+      "startDate": "2026-12-17",
+      "supplyCondition": "until-sold-out",
+      "verificationAudit": {
+        "availabilityEvidenceText": "12月17日 〜售完即止",
+        "branchEvidenceText": "限定商品 12 月 17 日（四）起，於全線分店有售 🔸 期間限定商品數量有限，售完即止 🔸 詳情請向店員查詢 ———————————————————————— 壽司郎",
+        "dateEvidenceText": "12月17日 〜售完即止",
+        "method": "evidence-gated-instagram-policy",
+        "observedAt": null,
+        "policyVersion": "sushiro-instagram-autopublish-v3",
+        "sourceFingerprint": "8ead1a49d713d9018dd7df88177b89db6db3947f2a6dbcd31774b3ac7fb647d3",
+        "sourceHistory": [
+          {
+            "availabilityEvidenceText": "12月17日 〜售完即止",
+            "branchEvidenceText": "限定商品 12 月 17 日（四）起，於全線分店有售 🔸 期間限定商品數量有限，售完即止 🔸 詳情請向店員查詢 ———————————————————————— 壽司郎",
+            "dateEvidenceText": "12月17日 〜售完即止",
+            "observedAt": null,
+            "sourceFingerprint": "8ead1a49d713d9018dd7df88177b89db6db3947f2a6dbcd31774b3ac7fb647d3",
+            "sourcePostId": "DhAVq_clNQc",
+            "sourcePostIds": [
+              "DhAVq_clNQc"
+            ]
+          }
+        ],
+        "sourcePostId": "DhAVq_clNQc",
+        "sourcePostIds": [
+          "DhAVq_clNQc"
+        ]
+      },
+      "verificationStatus": "verified"
     }
   ],
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03"
+  "updatedAt": "2026-12-31"
 }
