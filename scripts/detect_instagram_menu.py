@@ -678,6 +678,8 @@ def parse_caption_items(
     published_date: date | None = None,
     today: date | None = None,
 ) -> tuple[list[dict[str, object]], list[str]]:
+    # Keycap emoji digits ("$3\ufe0f\u20e39\ufe0f\u20e3") must read as $39, not $3.
+    caption = re.sub(r"(?<=[0-9])\ufe0f?\u20e3", "", caption)
     items: list[dict[str, object]] = []
     reasons: list[str] = []
     price_matches = list(CAPTION_PRICE_RE.finditer(caption))

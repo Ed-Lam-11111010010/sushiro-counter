@@ -87,6 +87,15 @@ class InstagramParserTests(unittest.TestCase):
         self.assertEqual([item["id"] for item in first["items"]], [item["id"] for item in second["items"]])
         self.assertTrue(first["requiresReview"])
 
+    def test_keycap_emoji_digits_are_read_as_the_full_price(self):
+        for marker, amount in (("HK$", "3\ufe0f\u20e39\ufe0f\u20e3"), ("HK$", "3\u20e39\u20e3"), ("$", "3\ufe0f\u20e39\ufe0f\u20e3")):
+            with self.subTest(marker=marker, amount=amount):
+                items, _ = detector.parse_caption_items(
+                    f"三文魚壽司碟｜{marker}{amount}", "https://www.instagram.com/p/DhkEM6GJa8w/")
+                self.assertEqual(1, len(items))
+                self.assertEqual(f"{marker}39", items[0]["priceEvidenceQuote"])
+                self.assertEqual(39 if marker == "HK$" else None, items[0].get("price"))
+
     def test_ambiguous_price_is_not_imported_as_zero_or_hkd(self):
         candidate = detector.make_candidate(
             POST_URL,
