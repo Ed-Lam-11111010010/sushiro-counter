@@ -11,7 +11,8 @@
     "https://sushirohk.com.hk/tc/index.php",
     "https://www.instagram.com/p/Dfn7uyiCgAt/",
     "https://www.instagram.com/p/DgaCXiKnx5J/",
-    "https://www.instagram.com/reel/DgZtymAoJF0/"
+    "https://www.instagram.com/reel/DgZtymAoJF0/",
+    "https://www.instagram.com/p/DhAVq_clNQc/"
   ],
   "categories": {
     "麵類・湯類": [
@@ -463,6 +464,23 @@
         "id": "ig_campaign-ea41d2804c7877d5_836b181923",
         "name": "赤鯥雙味（炙燒・醬烤）",
         "price": 17
+      }
+    ],
+    "期間限定・Instagram新品・售完即止・2026-12-17": [
+      {
+        "id": "ig_new-items_a703a4c32e",
+        "name": "平政",
+        "price": 17
+      },
+      {
+        "id": "ig_new-items_751cba7663",
+        "name": "水煮松葉蟹腳海苔包",
+        "price": 22
+      },
+      {
+        "id": "ig_new-items_38fa7d132d",
+        "name": "焦糖馬斯卡彭慕絲蛋糕",
+        "price": 27
       }
     ]
   }
