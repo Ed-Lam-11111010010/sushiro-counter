@@ -12,6 +12,12 @@ on:
       - ".github/workflows/**"
   push:
     branches: [master]
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Full commit SHA that the dispatched validation must check
+        type: string
+        required: true
   workflow_call:
     inputs:
       expected_sha:
@@ -41,27 +47,37 @@ jobs:
           EXPECTED_SHA: ${{ inputs.expected_sha || github.event.pull_request.head.sha || github.sha }}
         run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
 
-      - uses: actions/setup-python@v5
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
           python-version: "3.x"
 
       - name: Validate updater syntax
-        run: python -m py_compile scripts/update_menu.py scripts/detect_instagram_menu.py scripts/official_menu_gate.py scripts/pages_release.py scripts/github_integration_acceptance.py
+        run: python -m py_compile scripts/update_menu.py scripts/detect_instagram_menu.py scripts/instagram_autopublish.py scripts/instagram_candidate_queue.py scripts/local_instagram_bridge.py scripts/instagram_release.py scripts/official_menu_gate.py scripts/pages_release.py scripts/github_integration_acceptance.py
 
       - name: Validate menu data
         run: python scripts/update_menu.py --check
 
       - name: Validate structured promotions
-        run: python -c "import json; from pathlib import Path; import sys; sys.path.insert(0, 'scripts'); import update_menu; update_menu.validate_promotion_data(json.loads(Path('data/promotions.json').read_text(encoding='utf-8'))); print('Promotion data OK')"
+        run: python -c "import json; from pathlib import Path; import sys; sys.path.insert(0, 'scripts'); import update_menu; data=json.loads(Path('data/promotions.json').read_text(encoding='utf-8')); update_menu.validate_promotion_data(data); print('Promotion data OK')"
 
       - name: Validate Instagram candidate report when present
         run: python scripts/detect_instagram_menu.py --check
+
+      - name: Validate Instagram promotion policy and preview inputs
+        run: python scripts/instagram_autopublish.py --check
 
       - name: Test menu ID and price validation
         run: python -m unittest discover -s scripts -p 'test_update_menu.py'
 
       - name: Test Instagram candidate safety
         run: python -m unittest discover -s scripts -p 'test_instagram_menu.py'
+
+      - name: Test Instagram evidence-gated promotion policy
+        run: python -m unittest discover -s scripts -p 'test_instagram_autopublish.py'
+
+      - name: Test local Instagram Windows-to-GitHub review bridge (offline mocks)
+        run: python -m unittest discover -s scripts -p 'test_local_instagram_bridge.py'
 
       - name: Test official menu merge and status gates
         run: python -m unittest discover -s scripts -p 'test_official_menu_gate.py'
@@ -70,13 +86,25 @@ jobs:
         run: python -m unittest discover -s scripts -p 'test_pages_release.py'
 
       - name: Validate JSON metadata
-        run: node -e "for (const file of ['menu.json','manifest.webmanifest','data/promotions.json','data/instagram_sources.json','data/instagram_scan_report.json','data/instagram_scan_report_review2.json']) JSON.parse(require('fs').readFileSync(file,'utf8')); console.log('JSON metadata OK')"
+        run: node -e "for (const file of ['menu.json','manifest.webmanifest','data/promotions.json','data/instagram_sources.json','data/instagram_scan_report.json','data/instagram_scan_report_review2.json','data/instagram_autopublish_policy.json','data/instagram_autopublish_live_scan_2026-11-19.json','data/autopublish_preview.json','data/autopublish_diff.json','scripts/fixtures/instagram-pr27-campaign.json','scripts/fixtures/instagram-pr27-pr28-queue.json']) JSON.parse(require('fs').readFileSync(file,'utf8')); console.log('JSON metadata OK')"
 
       - name: Validate frontend JavaScript
         run: node -e "const fs=require('fs'); const html=fs.readFileSync('index.html','utf8'); const start=html.indexOf('<script>')+8; const end=html.lastIndexOf('</script>'); new Function(html.slice(start,end)); console.log('index JavaScript OK')"
 
       - name: Test saved orders and bill recalculation
         run: node --test scripts/test-menu-load.cjs
+
+      - name: Verify campaign staging and rollback
+        run: |
+          python -m unittest discover -s scripts -p 'test_instagram_release.py'
+          python scripts/instagram_release.py fixture --output .cache/release-fixture --base-head "$GITHUB_SHA"
+          SUSHIRO_STAGE_DIR="$PWD/.cache/release-fixture" node --test scripts/test-menu-load.cjs
+      - name: Upload isolated staging bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: instagram-pr27-staged-menu
+          path: .cache/release-fixture
+          if-no-files-found: error
 
       - name: Validate service worker
         run: node --check service-worker.js
@@ -95,16 +123,17 @@ jobs:
           persist-credentials: false
 
       - name: Confirm checkout SHA
+        shell: pwsh
         env:
           EXPECTED_SHA: ${{ inputs.expected_sha || github.event.pull_request.head.sha || github.sha }}
-        shell: pwsh
         run: if ((git rev-parse HEAD) -ne $env:EXPECTED_SHA) { throw "Checkout did not match expected SHA" }
 
-      - uses: actions/setup-python@v5
+      - name: Set up Python on Windows
+        uses: actions/setup-python@v5
         with:
           python-version: "3.x"
 
-      - name: Validate updater syntax and menu data on Windows
+      - name: Validate updater and menu on Windows
         run: |
           python -m py_compile scripts/update_menu.py scripts/detect_instagram_menu.py
           python scripts/update_menu.py --check
@@ -114,3 +143,24 @@ jobs:
         run: |
           node --test scripts/test-menu-load.cjs
           node --check service-worker.js
+
+      - name: Test scanner bridge without network or GitHub authentication
+        run: python -m unittest discover -s scripts -p 'test_local_instagram_bridge.py'
+
+      - name: Test campaign staging and rollback on Windows
+        run: python -m unittest discover -s scripts -p 'test_instagram_release.py'
+
+      - name: Check PowerShell installer syntax without installing a task
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          foreach ($file in @("scripts/install_windows_instagram_task.ps1", "scripts/run_windows_instagram_task.ps1")) {
+            [System.Management.Automation.Language.Parser]::ParseFile($file, [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count) { throw "$file has PowerShell syntax errors: $errors" }
+          }
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Error $_ }
+            exit 1
+          }
+          Write-Output "Windows scheduled-task installer PowerShell syntax valid"

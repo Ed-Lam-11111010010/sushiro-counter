@@ -25,7 +25,7 @@ STATUS_CONTEXTS = ("menu-validation/ubuntu", "menu-validation/windows")
 
 
 def run_gh(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
-    result = subprocess.run(["gh", *args], capture_output=True, text=True, check=False)
+    result = subprocess.run(["gh", *args], capture_output=True, text=True, encoding="utf-8", check=False)
     if check and result.returncode:
         raise RuntimeError(f"GitHub CLI request failed ({result.returncode}): {args[0]}")
     return result
@@ -58,6 +58,22 @@ def branch_protection_blockers(protection: dict | None) -> list[str]:
 
 def select_validation_run(runs: list[dict], *, title: str) -> dict | None:
     return official_menu_gate.select_workflow_run(runs, title=title)
+
+
+def select_pages_acceptance_run(runs: list[dict], *, revision: str, request_id: str) -> dict | None:
+    """Select an exact-revision Pages run with a receipt, whether push or dispatch."""
+    title = f"Sushiro Pages {revision} {request_id}"
+    matches = []
+    for row in runs:
+        if (not isinstance(row, dict) or row.get("displayTitle") != title
+                or row.get("headSha") != revision or not isinstance(row.get("databaseId"), int)):
+            continue
+        event = row.get("event")
+        if event == "workflow_dispatch":
+            matches.append(row)
+        elif event == "push" and request_id == f"push-{row['databaseId']}":
+            matches.append(row)
+    return max(matches, key=lambda row: (str(row.get("createdAt", "")), row["databaseId"])) if matches else None
 
 
 def dispatch_validation(repository: str, pr_number: int, expected_sha: str, request_id: str) -> None:
@@ -161,14 +177,15 @@ def acceptance(args: argparse.Namespace) -> dict:
     if pr.get("reviewDecision") not in (None, "", "APPROVED"):
         blockers.append("human_review_not_satisfied")
 
-    page_title = f"Sushiro Pages {args.pages_revision} {args.pages_request_id}"
     try:
         page_runs = gh_json(
             "run", "list", "--repo", args.repository, "--workflow", "deploy.yml",
-            "--event", "workflow_dispatch", "--branch", "master", "--limit", "100",
+            "--branch", "master", "--limit", "100",
             "--json", "event,databaseId,displayTitle,headSha,status,conclusion,url,createdAt",
         )
-        selected_page = pages_release.select_pages_run(page_runs, title=page_title)
+        selected_page = select_pages_acceptance_run(
+            page_runs, revision=args.pages_revision, request_id=args.pages_request_id,
+        )
         if not selected_page or selected_page.get("status") != "completed" or selected_page.get("conclusion") != "success":
             raise RuntimeError("matching successful Pages dispatch not found")
         if selected_page.get("headSha") != args.pages_revision:

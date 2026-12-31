@@ -1,0 +1,87 @@
+{
+  "pr": 27,
+  "head": "57352c45f9682028d6b9802cb421e4ba3687da66",
+  "note": "Exact price rows and footer from archived candidate captions; unrelated prose and image URLs omitted.",
+  "posts": [
+    {
+      "url": "https://www.instagram.com/p/DgaCXiKnx5J/",
+      "publishedAt": "2026-12-01",
+      "observedAt": "2026-12-02T18:26:10+08:00",
+      "priceRows": [
+        {
+          "name": "「悶絕」鹽燒厚切黑鮪吞拿魚鮫拖羅",
+          "priceText": "$34"
+        },
+        {
+          "name": "炙燒焦糖鵝肝",
+          "priceText": "$17"
+        },
+        {
+          "name": "碳烤雞頸肉海苔包配柚子胡椒",
+          "priceText": "$12"
+        },
+        {
+          "name": "赤鯥雙味（炙燒・醬烤）",
+          "priceText": "$17"
+        },
+        {
+          "name": "梳乎厘焦糖醬芭菲",
+          "priceText": "$38"
+        },
+        {
+          "name": "周打蜆肉烏冬",
+          "priceText": "$36"
+        },
+        {
+          "name": "寒鰤魚",
+          "priceText": "$17"
+        },
+        {
+          "name": "寒鰤魚配柚子醋啫喱拌麻油蘿蔔蓉",
+          "priceText": "$22"
+        },
+        {
+          "name": "寒鰤魚腩",
+          "priceText": "$17"
+        }
+      ],
+      "footer": "🔸【冬日拖羅祭】限定商品 12 月 2 日（三）起，於全線分店有售 🔸 期間限定商品數量有限，售完即止"
+    },
+    {
+      "url": "https://www.instagram.com/reel/DgZtymAoJF0/",
+      "publishedAt": "2026-12-01",
+      "observedAt": "2026-12-02T18:26:10+08:00",
+      "priceRows": [
+        {
+          "name": "「悶絕」鹽燒厚切黑鮪吞拿魚鮫拖羅",
+          "priceText": "$34"
+        },
+        {
+          "name": "炙燒焦糖鵝肝",
+          "priceText": "$17"
+        },
+        {
+          "name": "碳烤雞頸肉海苔包配柚子胡椒",
+          "priceText": "$12"
+        },
+        {
+          "name": "赤鯥雙味（炙燒・醬烤）",
+          "priceText": "$17"
+        },
+        {
+          "name": "梳乎厘焦糖醬芭菲",
+          "priceText": "$38"
+        },
+        {
+          "name": "柚子胡椒炸軟殼蝦天婦羅",
+          "priceText": "$25"
+        },
+        {
+          "name": "周打蜆肉烏冬",
+          "priceText": "$36"
+        }
+      ],
+      "footer": "🔸【冬日拖羅祭】限定商品 12 月 2 日（三）起，於全線分店有售 🔸 期間限定商品數量有限，售完即止"
+    }
+  ]
+}
