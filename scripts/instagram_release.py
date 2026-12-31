@@ -351,8 +351,12 @@ def pages_result_artifact_name(run_id: int, run_attempt: int) -> str:
 def select_pages_deployment_run(runs: dict | list, revision: str, request_id: str) -> dict | None:
     """Select only the workflow_dispatch run created for this exact merged revision."""
     expected_name = pages_run_name(revision, request_id)
-    pages = runs.get("workflow_runs", []) if isinstance(runs, dict) else runs
-    rows = [row for page in pages for row in (page if isinstance(page, list) else [page])]
+    rows = []
+    for page in runs if isinstance(runs, list) else [runs]:
+        # gh api --paginate --slurp yields a list of {"workflow_runs": [...]} pages.
+        if isinstance(page, dict) and "workflow_runs" in page:
+            page = page["workflow_runs"]
+        rows.extend(page if isinstance(page, list) else [page])
     matches = [row for row in rows if isinstance(row, dict)
                and row.get("event") == "workflow_dispatch"
                and row.get("head_branch") == "master"

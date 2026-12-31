@@ -420,6 +420,15 @@ class ReleaseTests(unittest.TestCase):
             self.assertIn("policy_production_flag_disabled", result.stderr)
             self.assertEqual(set(Path(folder).iterdir()), {closed_policy})
 
+    def test_pages_run_is_found_in_every_github_response_shape(self):
+        run = {"id": 7, "event": "workflow_dispatch", "head_branch": "master", "head_sha": "a" * 40,
+               "display_title": release.pages_run_name("a" * 40, "instagram-1"), "created_at": "2026-12-31T07:21:55Z"}
+        other = {**run, "id": 8, "head_sha": "b" * 40}
+        for runs in ([{"workflow_runs": [other]}, {"workflow_runs": [run]}], {"workflow_runs": [other, run]},
+                     [other, run], [[other], [run]]):
+            self.assertEqual(release.select_pages_deployment_run(runs, "a" * 40, "instagram-1"), run)
+        self.assertIsNone(release.select_pages_deployment_run([{"workflow_runs": [other]}], "a" * 40, "instagram-1"))
+
     def test_deployment_run_and_persisted_readback_are_exact_and_fail_closed(self):
         revision = "a" * 40
         request_id = "instagram-4703"
