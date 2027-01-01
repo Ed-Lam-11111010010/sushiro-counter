@@ -4,12 +4,199 @@
   "profileUrl": "https://www.instagram.com/sushiro.hk/",
   "sourceMethod": "public-html-best-effort",
   "profileFetchStatus": "success",
-  "postDiscoveryStatus": "none",
-  "sourceStatus": "profile_only",
+  "postDiscoveryStatus": "found",
+  "sourceStatus": "posts_found",
+  "discoveryComplete": true,
+  "discoveryCoverage": "public-html-best-effort-not-exhaustive",
+  "sourceFailures": [],
+  "discoverySourceCounts": {
+    "instagramProfileAnchors": 12,
+    "officialWebsiteLinks": 0,
+    "publicSearchRssLinks": 0
+  },
   "requiresReview": true,
   "limitations": [
-    "No public post candidate was available in this run.",
-    "Profile HTTP access succeeded, but the returned HTML exposed no public post links; client-rendered Instagram content may require a supported API or manual source entry."
+    "Public HTML discovery covers only the links exposed by the accessible pages and does not prove account-wide post completeness.",
+    "Reused 9 previously verified post page(s); known post pages refresh at most once every 12 hours."
   ],
-  "posts": []
+  "posts": [
+    {
+      "url": "https://www.instagram.com/p/Dhp93S8Bor5/",
+      "postId": "Dhp93S8Bor5",
+      "contentFingerprint": "d79c813e05e0e68edc1881041738e7d196f61295e5f931549f3dead73922a25d",
+      "extractionMethod": "public-html-meta-caption-and-exposed-media",
+      "extractionVersion": "instagram-caption-v3",
+      "authorEvidence": {
+        "account": "sushiro.hk",
+        "sourceField": "og:description",
+        "evidenceText": "sushiro.hk 建立於",
+        "confidence": "high"
+      },
+      "status": "needs_review",
+      "verificationStatus": "unverified",
+      "reviewStatus": "review-only",
+      "requiresReview": true,
+      "publishedAt": "2027-01-01",
+      "startDate": null,
+      "endDate": null,
+      "dateScope": "none",
+      "supplyCondition": "until-sold-out",
+      "caption": "47 likes, 1 comments - sushiro.hk 建立於 January 1, 2027 : \"＼🐼1月優惠‼️𝟐𝟎𝟐𝟕新年繼續食壽司🍣‼️pandapro外送$200即享6折*／ ✨全線分店*外送有優惠！！ 🍽️【foodpanda PRO外送優惠｜即享6折*】 😍由1月1日（五）起 喺foodpanda網站或APP惠顧壽司郎外送服務📲 ‼️消費滿$200即享6折，最多扣減$80！‼️ 🍽️月中優惠繼續有！【外送優惠｜即享7折*】 💥由1月22日（五）起 喺foodpanda網站或APP惠顧壽司郎外送服務📲 ‼️消費滿$250即享7折，買幾多扣幾多！‼️ 優惠數量有限先到先得、送/售完為止！🤩 即刻開foodpanda APP嗌🍱壽司郎外送/外賣自取喇！ 📲立即喺foodpanda訂購壽司郎： ------------------------------------ 🔸【foodpanda PRO外送優惠】、【外送優惠】適用於香港壽司郎全線分店（元朗形點1期店 除外） 🔸【foodpanda PRO外送優惠】、【外送優惠】只適用於外送服務，不適用於外賣自取 🔸【foodpanda PRO外送優惠】每單折扣上限為$80 🔸優惠數量有限，先到先得，送/售完即止 🔸*優惠受有關條款及細則約束，詳情請見foodpanda網站或APP 🔸商品數量有限，售完即止 🔸部分foodpanda外賣商品為foodpanda限定，詳情請見foodpanda網站或APP 🔸各分店所提供之外賣商品有可能因應食材供應而暫停供應，恕不另行通知 🔸外賣袋需額外收取膠袋徵費每個$1，保冷劑每個$2 🔸圖片僅供參考 ------------------------------------ #壽司郎 #スシロー foodpanda Hong Kong #foodpandaHK #壽司外賣 #壽司郎外賣 #外賣 @foodpanda_hongkong\".",
+      "imageUrls": [
+        "https://scontent-lax3-1.cdninstagram.com/v/t39.30808-6/891981736_1144445131482006_5818289026517864615_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=104&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=hKcR4QPgRZYQ7kNvwGwPxgZ&_nc_oc=AdrQOLg1G1dPdzLB_1PGkZmHJJpOYjR3znzO5Sb9-BqtP5HrDPCEsIwSbid3rlXduBE&_nc_zt=23&_nc_ht=scontent-lax3-1.cdninstagram.com&_nc_gid=rDyWsO3oZ0HAeC52Ki5Acw&_nc_ss=7870f&_nc_ct=FQQlAhUKLDwVChUCAAAA&oh=00_AQbmkKGQFie-MOhwA5-MhP46tuhyQGQFH37-EorMFufXXQ&oe=6B3D9C38",
+        "https://scontent-lax3-1.cdninstagram.com/v/t39.30808-6/933120926_1170425822217270_6860367484880094399_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=108&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=XQcym3B-Oe0Q7kNvwE1_OfH&_nc_oc=AdpRcNPxGH5IzIDo9WWl2BegMLZSrCzlZaGZyo_FuWrf7EWP3kVhowSr2OYg3sP-6Rs&_nc_zt=23&_nc_ht=scontent-lax3-1.cdninstagram.com&_nc_gid=rDyWsO3oZ0HAeC52Ki5Acw&_nc_ss=7870f&_nc_ct=FQQlFBUKLDwVChUCAAAA&oh=00_AQZs5plgMaqrasbePS5r_H78-dLGMEQRsHiVTDftxGIrog&oe=6B3DB8A2",
+        "https://scontent-lax3-2.cdninstagram.com/v/t39.30808-6/935590695_1188160037110515_5803560463116489335_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=106&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=LalnYnWoGTQQ7kNvwGZNKmA&_nc_oc=AdrghAh7VcaZaUBxLTm5urWB4Lgqcy1JH7IFuo9oek0m7Cvsu09cCcwv7B0mUoPN6gk&_nc_zt=23&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=rDyWsO3oZ0HAeC52Ki5Acw&_nc_ss=7870f&_nc_ct=FQQlAhUKLDwVChUCAAAA&oh=00_AQYp9VaI3tOl7vUYWq1_ahyWcii3W99UATiryCfVAbQvpw&oe=6B3DB175",
+        "https://scontent-lax3-2.cdninstagram.com/v/t39.30808-6/981861370_1201832079076644_418064534821997664_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=111&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=tCjbMPYku40Q7kNvwGkktRz&_nc_oc=AdqGUaiUv3FBJmrpiLhjCiTmuihJaIU7j3xDU20lwotPcDpfGJebXGovxxB0Msua7dk&_nc_zt=23&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=rDyWsO3oZ0HAeC52Ki5Acw&_nc_ss=7870f&_nc_ct=FQQlAhUKLDwVChUCAAAA&oh=00_AQaWu6o-ZpLlRxLQz0pOahWgfdeTg6xaUZLjTtRvSrsyAQ&oe=6B3D93F6",
+        "https://scontent-lax3-2.cdninstagram.com/v/t39.30808-6/981911117_1201852012407984_4426074515843447860_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=103&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=KOMTzKVE-xAQ7kNvwF924KP&_nc_oc=AdoM4a7JZ5gNU47LdK-KBajChhwyOjuUhp7UsljuiyfJ9q1CGnE21B55uI_N9hU1ELE&_nc_zt=23&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=rDyWsO3oZ0HAeC52Ki5Acw&_nc_ss=7870f&_nc_ct=FQQlAhUKLDwVChUCAAAA&oh=00_AQa-1_loo3zsyMvQm-OiafcV4IYUZZyOyIIXbHDHsEE6ZQ&oe=6B3D89DC",
+        "https://scontent-lax3-2.cdninstagram.com/v/t39.30808-6/982302448_1201896755736843_5959874546320234327_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=100&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=ewc_3y0pMZcQ7kNvwHvt3_K&_nc_oc=AdoLZH9RJU59ItbgIXudbON3qPds1j-ztyfrcxL1x6YHcap4W_RdjcUOZLRdEd9KKSU&_nc_zt=23&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=rDyWsO3oZ0HAeC52Ki5Acw&_nc_ss=7870f&_nc_ct=FQQlAhUKLDwVChUCAAAA&oh=00_AQbSMJRkMy-AKDetputO9aKC30aGJjgkegcGH1ellKQT0Q&oe=6B3DA3EB",
+        "https://scontent-lax3-2.cdninstagram.com/v/t39.30808-6/982539893_1201859395740579_2056396142774851403_n.jpg?stp=c327.0.983.982a_dst-jpg_e35_s640x640_tt6&_nc_cat=101&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=9yk3Xytcmj8Q7kNvwGGW6m-&_nc_oc=AdpXOPsBGFQVW32qM4SuKYQ1OQPqNUxZWqyk0CkUR_i2WFDxmHUvtcxkeXE5RpskwCc&_nc_zt=23&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=Vx9nqP0BWg9d4rSfMyqBHw&_nc_ss=7870f&_nc_ct=FQQlAhUKLDwVChUCAAAA&oh=00_AQaJ6EG-rEE6ONu0tFPOcbdyM31SBtwSV0F7_ihK37-6fA&oe=6B3D9F44",
+        "https://scontent-lax3-2.cdninstagram.com/v/t39.30808-6/989570515_1201721262421059_1644984618592952188_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=110&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=vCmAohoN9X4Q7kNvwHhUoAb&_nc_oc=AdrZ1d3e5sMImB_JWUI7zOEZhO-bKfQGCOTJGRtKQarhVCK3tqE5IBv6UhxProtQEDc&_nc_zt=23&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=rDyWsO3oZ0HAeC52Ki5Acw&_nc_ss=7870f&_nc_ct=FQQlAhUKLDwVChUCAAAA&oh=00_AQYKYmssHVmEr6EDs1juyd1xcquk1amnhrmsNsEILD-gyw&oe=6B3DA778",
+        "https://scontent-lax3-2.cdninstagram.com/v/t39.99422-6/982585746_1061572020354607_1411767768965424302_n.png?stp=dst-jpg_e35_tt6&_nc_cat=106&_nc_map=urlgen_bucketless&ig_cache_key=NDA2NTA1MjIxOTQyMTM5NTcwNQ%3D%3D.3-ccb7-5&ccb=7-5&_nc_sid=58cdad&efg=eyJ2ZW5jb2RlX3RhZyI6IkZFRUQueHBpZHIuMTYzOC5zZHIucmVndWxhcl9waG90by5DMy4hQWJDUXQ3a0hWZ0cifQ%3D%3D&_nc_ohc=NpC6NHapRUUQ7kNvwGmO_KZ&_nc_oc=AdoAAj5RRBpUuyW78vXP3HRnBWLwXu1i6BP2P66_DzU1q7j6B31BAGngk8yOOVnmJY4&_nc_zt=14&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=rDyWsO3oZ0HAeC52Ki5Acw&_nc_ss=7870f&_nc_ct=FQQlAhUKLDwVCBUCJQQAAAA&oh=00_AQaP09gdHT4qDxCizFEMcx8cznKVUL3bUAb7EzQ77boSgQ&oe=6B3DB2E9",
+        "https://scontent-lax3-2.cdninstagram.com/v/t51.82787-19/656164591_18158630926441725_8837074373419433829_n.jpg?stp=dst-jpg_s150x150_tt6&_nc_cat=110&_nc_map=urlgen_bucketless&ig_cache_key=GO9GHCf9XPq5LYNAAGV-X2FSmKN6bmNDAQAB1501500j-ccb7-5&ccb=7-5&_nc_sid=669407&efg=eyJ2ZW5jb2RlX3RhZyI6InByb2ZpbGVfcGljLnd3dy4xMDgwLkMzIn0%3D&_nc_ohc=fnN70cYnn9QQ7kNvwEz8emL&_nc_oc=AdoY2EpJfLoe8ArsTE6kHShoZotfO99G4uhIOjyGJt4gSs4pEbO8zKlfkCjAIVbfeaM&_nc_zt=24&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=rDyWsO3oZ0HAeC52Ki5Acw&_nc_ss=7870f&_nc_ct=FQQlChUKLDwVAhUCAAAA&oh=00_AQbb19pX0FgghUayuLwa8fnWgC26_VWBoFXd9_HB1e4f6w&oe=6B3DB09F",
+        "https://scontent-lax3-2.cdninstagram.com/v/t51.82787-19/958331609_17972757927229525_2389815302016048776_n.jpg?stp=dst-jpg_s150x150_tt6&_nc_cat=107&_nc_map=urlgen_bucketless&ig_cache_key=GNn6HjlV_OLLINo-AIiedftaVCohbmNDAQAB1501500j-ccb7-5&ccb=7-5&_nc_sid=669407&efg=eyJ2ZW5jb2RlX3RhZyI6InByb2ZpbGVfcGljLnd3dy4xMDgwLkMzIn0%3D&_nc_ohc=22TtOvzhQZcQ7kNvwEr1-5o&_nc_oc=Adq2XWNnc_J1yC9A4JqW5loWnqjrgu89OUT1J8EPz0UzZPy6DXGpw9l1M8rnukDrR1E&_nc_zt=24&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=rDyWsO3oZ0HAeC52Ki5Acw&_nc_ss=7870f&_nc_ct=FQQlChUKLDwVAhUCAAAA&oh=00_AQakj5EFwrlXZPYk6TknxL5trkvo2Yo5vMcj4A3SzbJYPA&oe=6B3DA8BF",
+        "https://scontent-lax7-1.cdninstagram.com/v/t39.30808-6/939817974_1193319616594557_4810706127035503814_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=109&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=gkSbNORYXiQQ7kNvwE0J8_x&_nc_oc=AdqBwhtP30u8yKOCcObMUZv6gvCYFeUzXjPi9JYhJL8VAWZTgsr-kgxqhVQQwlFGk9I&_nc_zt=23&_nc_ht=scontent-lax7-1.cdninstagram.com&_nc_gid=rDyWsO3oZ0HAeC52Ki5Acw&_nc_ss=7870f&_nc_ct=FQQlAhUKLDwVChUCAAAA&oh=00_AQZ-83IrNE5IM2x1fZUDX4GCX2UGi-0keYS6_E71udzZ_A&oe=6B3DA4D6",
+        "https://scontent-lax7-1.cdninstagram.com/v/t39.30808-6/985661104_1201902225736296_7968932209079720001_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=101&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=YRKB_nWkhPMQ7kNvwGIPaa1&_nc_oc=Adpse-aKGl5RgZtjOuGT68RiceNshQohSe-9UZLecmkWcVSDEJdDusdCzhojP8faTWM&_nc_zt=23&_nc_ht=scontent-lax7-1.cdninstagram.com&_nc_gid=rDyWsO3oZ0HAeC52Ki5Acw&_nc_ss=7870f&_nc_ct=FQQlAhUKLDwVChUCAAAA&oh=00_AQaPWdY9O21o9TLQXBao-dzecttG7g4DxQTaYANb2Flkvw&oe=6B3D9913"
+      ],
+      "items": [
+        {
+          "id": "instagram_0bbac5271bb4",
+          "name": "‼pandapro外送",
+          "itemType": "dish",
+          "foodCategory": "food",
+          "purchaseCondition": "standard",
+          "dateReviewRequired": true,
+          "priceEvidenceSource": "caption",
+          "priceEvidenceQuote": "$200",
+          "priceEvidenceText": "𝟎𝟐𝟕新年繼續食壽司🍣‼️pandapro外送$200",
+          "branchScope": "restricted",
+          "branchEvidenceText": "壽司郎： ------------------------------------ 🔸【foodpanda PRO外送優惠】、【外送優惠】適用於香港壽司郎全線分店（元朗形點1期店 除外） 🔸【foodpanda PRO外送優惠】、【外送優惠】只適用於外送服務，不適用於外賣自取 🔸【foodpanda PRO外送優惠】每單折扣上限為$80 🔸優惠數量有限，先到先得，送/售完即止 🔸*",
+          "branchExclusions": [
+            "壽司郎： ------------------------------------ 🔸【foodpanda PRO外送優惠】、【外送優惠】適用於香港壽司郎全線分店（元朗形點1期店 除外） 🔸【foodpanda PRO外送優惠】、【外送優惠】只"
+          ],
+          "dateConfidence": "ambiguous",
+          "dateReviewReason": "A nearby sale period could not be confidently associated with this item.",
+          "priceText": "$200",
+          "priceSource": "ambiguous-caption",
+          "priceConfidence": "ambiguous-currency"
+        },
+        {
+          "id": "instagram_eab531a4473f",
+          "name": "foodpanda PRO外送優惠",
+          "itemType": "dish",
+          "foodCategory": "food",
+          "purchaseCondition": "standard",
+          "dateReviewRequired": true,
+          "priceEvidenceSource": "caption",
+          "priceEvidenceQuote": "$200",
+          "priceEvidenceText": "odpanda網站或APP惠顧壽司郎外送服務📲 ‼️消費滿$200",
+          "branchScope": "restricted",
+          "branchEvidenceText": "壽司郎： ------------------------------------ 🔸【foodpanda PRO外送優惠】、【外送優惠】適用於香港壽司郎全線分店（元朗形點1期店 除外） 🔸【foodpanda PRO外送優惠】、【外送優惠】只適用於外送服務，不適用於外賣自取 🔸【foodpanda PRO外送優惠】每單折扣上限為$80 🔸優惠數量有限，先到先得，送/售完即止 🔸*",
+          "branchExclusions": [
+            "壽司郎： ------------------------------------ 🔸【foodpanda PRO外送優惠】、【外送優惠】適用於香港壽司郎全線分店（元朗形點1期店 除外） 🔸【foodpanda PRO外送優惠】、【外送優惠】只"
+          ],
+          "dateConfidence": "ambiguous",
+          "dateReviewReason": "A nearby sale period could not be confidently associated with this item.",
+          "priceText": "$200",
+          "priceSource": "ambiguous-caption",
+          "priceConfidence": "ambiguous-currency"
+        },
+        {
+          "id": "instagram_9a850221efc3",
+          "name": "即享6折，最多扣減",
+          "itemType": "dish",
+          "foodCategory": "food",
+          "purchaseCondition": "standard",
+          "dateReviewRequired": true,
+          "priceEvidenceSource": "caption",
+          "priceEvidenceQuote": "$80",
+          "priceEvidenceText": "務📲 ‼️消費滿$200即享6折，最多扣減$80",
+          "branchScope": "restricted",
+          "branchEvidenceText": "壽司郎： ------------------------------------ 🔸【foodpanda PRO外送優惠】、【外送優惠】適用於香港壽司郎全線分店（元朗形點1期店 除外） 🔸【foodpanda PRO外送優惠】、【外送優惠】只適用於外送服務，不適用於外賣自取 🔸【foodpanda PRO外送優惠】每單折扣上限為$80 🔸優惠數量有限，先到先得，送/售完即止 🔸*",
+          "branchExclusions": [
+            "壽司郎： ------------------------------------ 🔸【foodpanda PRO外送優惠】、【外送優惠】適用於香港壽司郎全線分店（元朗形點1期店 除外） 🔸【foodpanda PRO外送優惠】、【外送優惠】只"
+          ],
+          "dateConfidence": "ambiguous",
+          "dateReviewReason": "A nearby sale period could not be confidently associated with this item.",
+          "priceText": "$80",
+          "priceSource": "ambiguous-caption",
+          "priceConfidence": "ambiguous-currency"
+        },
+        {
+          "id": "instagram_6d0beb66d165",
+          "name": "【foodpanda PRO外送優惠】每單折扣上限為",
+          "itemType": "dish",
+          "foodCategory": "food",
+          "purchaseCondition": "standard",
+          "dateReviewRequired": true,
+          "priceEvidenceSource": "caption",
+          "priceEvidenceQuote": "$80",
+          "priceEvidenceText": "務，不適用於外賣自取 🔸【foodpanda PRO外送優惠】每單折扣上限為$80",
+          "branchScope": "restricted",
+          "branchEvidenceText": "壽司郎： ------------------------------------ 🔸【foodpanda PRO外送優惠】、【外送優惠】適用於香港壽司郎全線分店（元朗形點1期店 除外） 🔸【foodpanda PRO外送優惠】、【外送優惠】只適用於外送服務，不適用於外賣自取 🔸【foodpanda PRO外送優惠】每單折扣上限為$80 🔸優惠數量有限，先到先得，送/售完即止 🔸*",
+          "branchExclusions": [
+            "壽司郎： ------------------------------------ 🔸【foodpanda PRO外送優惠】、【外送優惠】適用於香港壽司郎全線分店（元朗形點1期店 除外） 🔸【foodpanda PRO外送優惠】、【外送優惠】只"
+          ],
+          "dateConfidence": "ambiguous",
+          "dateReviewReason": "A nearby sale period could not be confidently associated with this item.",
+          "priceText": "$80",
+          "priceSource": "ambiguous-caption",
+          "priceConfidence": "ambiguous-currency"
+        },
+        {
+          "id": "instagram_0e66d9dadae2",
+          "name": "外賣袋需額外收取膠袋徵費每個",
+          "itemType": "dish",
+          "foodCategory": "food",
+          "purchaseCondition": "standard",
+          "dateReviewRequired": true,
+          "priceEvidenceSource": "caption",
+          "priceEvidenceQuote": "$1",
+          "priceEvidenceText": "停供應，恕不另行通知 🔸外賣袋需額外收取膠袋徵費每個$1",
+          "branchScope": "restricted",
+          "branchEvidenceText": "壽司郎： ------------------------------------ 🔸【foodpanda PRO外送優惠】、【外送優惠】適用於香港壽司郎全線分店（元朗形點1期店 除外） 🔸【foodpanda PRO外送優惠】、【外送優惠】只適用於外送服務，不適用於外賣自取 🔸【foodpanda PRO外送優惠】每單折扣上限為$80 🔸優惠數量有限，先到先得，送/售完即止 🔸*",
+          "branchExclusions": [
+            "壽司郎： ------------------------------------ 🔸【foodpanda PRO外送優惠】、【外送優惠】適用於香港壽司郎全線分店（元朗形點1期店 除外） 🔸【foodpanda PRO外送優惠】、【外送優惠】只"
+          ],
+          "dateConfidence": "ambiguous",
+          "dateReviewReason": "A nearby sale period could not be confidently associated with this item.",
+          "priceText": "$1",
+          "priceSource": "ambiguous-caption",
+          "priceConfidence": "ambiguous-currency"
+        },
+        {
+          "id": "instagram_a55a4c16105b",
+          "name": "保冷劑每個",
+          "itemType": "dish",
+          "foodCategory": "food",
+          "purchaseCondition": "standard",
+          "dateReviewRequired": true,
+          "priceEvidenceSource": "caption",
+          "priceEvidenceQuote": "$2",
+          "priceEvidenceText": "外收取膠袋徵費每個$1，保冷劑每個$2",
+          "branchScope": "restricted",
+          "branchEvidenceText": "壽司郎： ------------------------------------ 🔸【foodpanda PRO外送優惠】、【外送優惠】適用於香港壽司郎全線分店（元朗形點1期店 除外） 🔸【foodpanda PRO外送優惠】、【外送優惠】只適用於外送服務，不適用於外賣自取 🔸【foodpanda PRO外送優惠】每單折扣上限為$80 🔸優惠數量有限，先到先得，送/售完即止 🔸*",
+          "branchExclusions": [
+            "壽司郎： ------------------------------------ 🔸【foodpanda PRO外送優惠】、【外送優惠】適用於香港壽司郎全線分店（元朗形點1期店 除外） 🔸【foodpanda PRO外送優惠】、【外送優惠】只"
+          ],
+          "dateConfidence": "ambiguous",
+          "dateReviewReason": "A nearby sale period could not be confidently associated with this item.",
+          "priceText": "$2",
+          "priceSource": "ambiguous-caption",
+          "priceConfidence": "ambiguous-currency"
+        }
+      ],
+      "reviewReasons": [
+        "A caption price was found without a reliable item name.",
+        "A price was present without an explicit HKD marker; its numeric value was not imported.",
+        "Dates appeared in a multi-item caption without item or promotion section markers; item dates were left unset for review.",
+        "Instagram-derived menu changes require human review before publishing.",
+        "No item-specific sale dates were confidently available; verify dates manually.",
+        "Only public caption text and exposed image URLs are extracted; text inside carousel images is not OCRed."
+      ],
+      "observedAt": "2027-01-02T00:00:12+08:00",
+      "discoverySources": [
+        "instagram-profile"
+      ]
+    }
+  ]
 }
