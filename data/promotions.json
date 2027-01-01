@@ -569,13 +569,92 @@
             "text": "$27"
           },
           "verificationStatus": "verified"
+        },
+        {
+          "displayUntil": "2027-01-15",
+          "id": "ig_new-items_501ede4733",
+          "name": "生三文魚拌芥末沙律醬海苔包",
+          "price": 12,
+          "saleEvidence": {
+            "branchText": "限定商品 12 月 17 日（四）起，於全線分店有售 🔸 期間限定商品數量有限，售完即止 🔸 詳情請向店員查詢 ———————————————————————— 壽司郎",
+            "startDateText": "12月17日 〜售完即止",
+            "stockText": "12月17日 〜售完即止"
+          },
+          "verificationEvidence": {
+            "authorEvidence": {
+              "account": "sushiro.hk",
+              "confidence": "high",
+              "evidenceText": "sushiro.hk 建立於",
+              "sourceField": "og:description"
+            },
+            "captionSha256": "65d1a058b99e2a94e7161e73e640bad1d155fe23b068f3387c5d8cc9b14d085d",
+            "currencyInference": "trusted-HK-official-account-context; not-explicit-HKD",
+            "nameAndPriceEvidence": "爽美味，回韻甘鮮！ 🐟生三文魚拌芥末沙律醬海苔包｜$12",
+            "source": "official-hk-context",
+            "sourceUrl": "https://www.instagram.com/p/DhAVq_clNQc/",
+            "text": "$12"
+          },
+          "verificationStatus": "verified"
+        },
+        {
+          "displayUntil": "2027-01-15",
+          "id": "ig_new-items_d5861b4be3",
+          "name": "芝麻醬油漬鯖魚軍艦",
+          "price": 12,
+          "saleEvidence": {
+            "branchText": "限定商品 12 月 17 日（四）起，於全線分店有售 🔸 期間限定商品數量有限，售完即止 🔸 詳情請向店員查詢 ———————————————————————— 壽司郎",
+            "startDateText": "12月17日 〜售完即止",
+            "stockText": "12月17日 〜售完即止"
+          },
+          "verificationEvidence": {
+            "authorEvidence": {
+              "account": "sushiro.hk",
+              "confidence": "high",
+              "evidenceText": "sushiro.hk 建立於",
+              "sourceField": "og:description"
+            },
+            "captionSha256": "65d1a058b99e2a94e7161e73e640bad1d155fe23b068f3387c5d8cc9b14d085d",
+            "currencyInference": "trusted-HK-official-account-context; not-explicit-HKD",
+            "nameAndPriceEvidence": "散發兩種極緻風味！ 🐟芝麻醬油漬鯖魚軍艦｜$12",
+            "source": "official-hk-context",
+            "sourceUrl": "https://www.instagram.com/p/DhAVq_clNQc/",
+            "text": "$12"
+          },
+          "verificationStatus": "verified"
+        },
+        {
+          "displayUntil": "2027-01-15",
+          "id": "ig_new-items_22fc66ec5f",
+          "name": "銀鱈魚雙味(醬烤・田樂味噌)",
+          "price": 17,
+          "saleEvidence": {
+            "branchText": "限定商品 12 月 17 日（四）起，於全線分店有售 🔸 期間限定商品數量有限，售完即止 🔸 詳情請向店員查詢 ———————————————————————— 壽司郎",
+            "startDateText": "12月17日 〜售完即止",
+            "stockText": "12月17日 〜售完即止"
+          },
+          "verificationEvidence": {
+            "authorEvidence": {
+              "account": "sushiro.hk",
+              "confidence": "high",
+              "evidenceText": "sushiro.hk 建立於",
+              "sourceField": "og:description"
+            },
+            "captionSha256": "65d1a058b99e2a94e7161e73e640bad1d155fe23b068f3387c5d8cc9b14d085d",
+            "currencyInference": "trusted-HK-official-account-context; not-explicit-HKD",
+            "nameAndPriceEvidence": "焦糖成熟風味」甜蜜 🐟銀鱈魚雙味(醬烤・田樂味噌)｜$17",
+            "source": "official-hk-context",
+            "sourceUrl": "https://www.instagram.com/p/DhAVq_clNQc/",
+            "text": "$17"
+          },
+          "verificationStatus": "verified"
         }
       ],
       "lifecycle": {
         "revalidationIntervalDays": 1
       },
       "sourceUrls": [
-        "https://www.instagram.com/p/DhAVq_clNQc/"
+        "https://www.instagram.com/p/DhAVq_clNQc/",
+        "https://www.instagram.com/p/DhPd13QwP5P/"
       ],
       "startDate": "2026-12-17",
       "supplyCondition": "until-sold-out",
@@ -598,16 +677,29 @@
             "sourcePostIds": [
               "DhAVq_clNQc"
             ]
+          },
+          {
+            "availabilityEvidenceText": "12月17日 〜售完即止",
+            "branchEvidenceText": "限定商品 12 月 17 日（四）起，於全線分店有售 🔸 期間限定商品數量有限，售完即止 🔸 詳情請向店員查詢 ———————————————————————— 壽司郎",
+            "dateEvidenceText": "12月17日 〜售完即止",
+            "observedAt": null,
+            "sourceFingerprint": "7ed5e3add8c8b6b3c95ed4ae3ef1583d1428c6cbbfbc4335a101dca0e93f8447",
+            "sourcePostId": "DhAVq_clNQc",
+            "sourcePostIds": [
+              "DhAVq_clNQc",
+              "DhPd13QwP5P"
+            ]
           }
         ],
         "sourcePostId": "DhAVq_clNQc",
         "sourcePostIds": [
-          "DhAVq_clNQc"
+          "DhAVq_clNQc",
+          "DhPd13QwP5P"
         ]
       },
       "verificationStatus": "verified"
     }
   ],
   "schemaVersion": 1,
-  "updatedAt": "2026-12-31"
+  "updatedAt": "2027-01-01"
 }
