@@ -4,12 +4,124 @@
   "profileUrl": "https://www.instagram.com/sushiro.hk/",
   "sourceMethod": "public-html-best-effort",
   "profileFetchStatus": "success",
-  "postDiscoveryStatus": "none",
-  "sourceStatus": "profile_only",
+  "postDiscoveryStatus": "found",
+  "sourceStatus": "posts_found",
+  "discoveryComplete": true,
+  "discoveryCoverage": "public-html-best-effort-not-exhaustive",
+  "sourceFailures": [],
+  "discoverySourceCounts": {
+    "instagramProfileAnchors": 12,
+    "officialWebsiteLinks": 0,
+    "publicSearchRssLinks": 0
+  },
   "requiresReview": true,
   "limitations": [
-    "No public post candidate was available in this run.",
-    "Profile HTTP access succeeded, but the returned HTML exposed no public post links; client-rendered Instagram content may require a supported API or manual source entry."
+    "Public HTML discovery covers only the links exposed by the accessible pages and does not prove account-wide post completeness.",
+    "Reused 10 previously verified post page(s); known post pages refresh at most once every 12 hours."
   ],
-  "posts": []
+  "posts": [
+    {
+      "url": "https://www.instagram.com/p/DhkEM6GJa8w/",
+      "postId": "DhkEM6GJa8w",
+      "contentFingerprint": "bfc1b98b5e9dae67bf8225698a7bccc053367a16fdde2e67c40d27777bb77a62",
+      "extractionMethod": "public-html-meta-caption-and-exposed-media",
+      "extractionVersion": "instagram-caption-v3",
+      "authorEvidence": {
+        "account": "sushiro.hk",
+        "sourceField": "og:description",
+        "evidenceText": "sushiro.hk 建立於",
+        "confidence": "high"
+      },
+      "status": "needs_review",
+      "verificationStatus": "unverified",
+      "reviewStatus": "review-only",
+      "requiresReview": true,
+      "publishedAt": "2026-12-29",
+      "startDate": null,
+      "endDate": null,
+      "dateScope": "none",
+      "supplyCondition": "until-sold-out",
+      "caption": "0 likes, 0 comments - sushiro.hk 建立於 December 29, 2026 : \"＼深海肥豬 × Wasabi × 沙律醬＝無！得！輸！🔥／ 🐟 生三文魚拌芥末沙律醬海苔包🐟仲可以加購🧡三文魚碟🧡 只要 $12 就可以食到無！得！輸！🤩超肥美組合！～～✨ 肥美生三文魚撈勻微辛醒胃嘅 Wasabi 沙律醬 面頭仲有卜卜脆飛魚子，最後用香脆海苔一啖包起～ 🍣 生三文魚拌芥末沙律醬海苔包｜$12 ✅ 微辛醒胃！ Wasabi 帶出三文魚鮮甜，唔膩口～ ✅ 肥美組合！ 三文魚油香＋香濃沙律醬，一啖超滿足！ 🔸 期間限定商品數量有限，售完即止 🔸 詳情請向店員查詢 °‧ 𓆝 𓆟 𓆞 ·｡°‧ 𓆝 𓆟 𓆞 ·｡°‧ 𓆝 𓆟 𓆞 ·｡°‧ 𓆝 𓆟 𓆞 ·｡ ＼📢🐻棕熊們Assemble⚠️🤯碟同壽司融埋一齊⁉️／ 🍣實現三文魚碟同生三文魚壽司一體化😳！ 消費即刻加購擁有🍽️！ 🧡三文魚碟加購🧡 📅加購期間：即日起～售完即止 📍加購分店：壽司郎全線分店 ✨加購方法：堂食或外賣自取消費，即可以加購價$3️⃣9️⃣購買「三文魚壽司碟」乙隻 🤯今次真係可以連碟都食埋！？快啲加購「三文魚壽司碟」啦🤩🤩 °‧ 𓆝 𓆟 𓆞 ·｡°‧ 𓆝 𓆟 𓆞 ·｡°‧ 𓆝 𓆟 𓆞 ·｡°‧ 𓆝 𓆟 𓆞 ·｡ 🔸【三文魚碟加購】必須於結賬時向店員換購 🔸【三文魚碟加購】數量有限，售完即止 🔸詳情請向店員查詢 °‧ 𓆝 𓆟 𓆞 ·｡°‧ 𓆝 𓆟 𓆞 ·｡°‧ 𓆝 𓆟 𓆞 ·｡°‧ 𓆝 𓆟 𓆞 ·｡ #壽司郎 #スシロー #SUSHIRO #香港壽司郎 #棕熊 #深海大肥豬\".",
+      "imageUrls": [
+        "https://scontent-lax3-1.cdninstagram.com/v/t39.30808-6/891981736_1144445131482006_5818289026517864615_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=104&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=0lHKC10eNpkQ7kNvwHxGU2X&_nc_oc=Adq_MFYefqP2olTaSUczaIrMh6-6go9QUW2L0jmqNr1MdNOwTFvTw3n06DPB0EiR3V4&_nc_zt=23&_nc_ht=scontent-lax3-1.cdninstagram.com&_nc_gid=ZISs5RViD_CWMRsq2ZOgYg&_nc_ss=7870f&_nc_ct=FQQlAhUKLDwVChUCAAAA&oh=00_AQbXE79BMLXHaZqKF42QJLxFQpYOXxb01N1JQAF0Ei724w&oe=6B3A88B8",
+        "https://scontent-lax3-1.cdninstagram.com/v/t39.30808-6/933120926_1170425822217270_6860367484880094399_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=108&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=C6wgLMULdjYQ7kNvwE7F82X&_nc_oc=AdqNzizeVCQchafqFlCuA_FWrlOapUn6jbJdteCHRBnv2DrPQe1rI-DtlCHeIWafGq4&_nc_zt=23&_nc_ht=scontent-lax3-1.cdninstagram.com&_nc_gid=ZISs5RViD_CWMRsq2ZOgYg&_nc_ss=7870f&_nc_ct=FQQlFBUKLDwVChUCAAAA&oh=00_AQYnhJ05xBuibnuOpjthbGdKuf7yKw3torbQthMm15aVxw&oe=6B3A6CE2",
+        "https://scontent-lax3-1.cdninstagram.com/v/t39.30808-6/938447377_1193000743293111_4910686692398859554_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=110&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=ycfNfyDxVLIQ7kNvwH1poxr&_nc_oc=Adovg0vzM2ePqGmzow0R-WQ1qRFbO_GPgegW4LXeM-pEcj0QsVXjilki71M88nWMbdY&_nc_zt=23&_nc_ht=scontent-lax3-1.cdninstagram.com&_nc_gid=ZISs5RViD_CWMRsq2ZOgYg&_nc_ss=7870f&_nc_ct=FQQlAhUKLDwVChUCAAAA&oh=00_AQbhodJrLHRCdI2L1x3yHvzK0N0poOoY6_N_8IYirak6wg&oe=6B3A87A2",
+        "https://scontent-lax3-1.cdninstagram.com/v/t39.30808-6/939720104_1182813780978474_4572100565341701520_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=106&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=r98WLOOVTYMQ7kNvwF9NfuI&_nc_oc=Adrr0GnYJWBMAEEM5kCn-0jDnYSLIekgab33RsayGxEeQp1NICtYpAmGRuuey5XwvV0&_nc_zt=23&_nc_ht=scontent-lax3-1.cdninstagram.com&_nc_gid=ZISs5RViD_CWMRsq2ZOgYg&_nc_ss=7870f&_nc_ct=FQQlAhUKLDwVChUCAAAA&oh=00_AQZ0nohey8aBQnRyuTJxmRjAUQOVnWSvK_hC5Q0qzM30dg&oe=6B3A7629",
+        "https://scontent-lax3-2.cdninstagram.com/v/t39.30808-6/935326413_1188159253777260_1519748175673929544_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=103&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=EtKW3WKnZ2IQ7kNvwH0pxQe&_nc_oc=AdopN0_qJz03FJowvUAIIaV7-rPog_drkHjco5idlcYvr4RgYWLG3RNtkPfG9wR5h6I&_nc_zt=23&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=ZISs5RViD_CWMRsq2ZOgYg&_nc_ss=7870f&_nc_ct=FQQlAhUKLDwVChUCAAAA&oh=00_AQZ40ylhB9uFiGz_iTREM6vEv1tJkVGRXX5k1wnCcvApqw&oe=6B3A725E",
+        "https://scontent-lax3-2.cdninstagram.com/v/t39.30808-6/935590695_1188160037110515_5803560463116489335_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=106&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=5vCB-IGbdUAQ7kNvwE14HXQ&_nc_oc=Ado7Mi9oqfQuWUH8Da91S7a6i5YVteeeYo0WzD3RYJdVvoJ79O-Ff4tb6cBg1tJ_HMI&_nc_zt=23&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=ZISs5RViD_CWMRsq2ZOgYg&_nc_ss=7870f&_nc_ct=FQQlAhUKLDwVChUCAAAA&oh=00_AQbyReC1sdYTmbvy_4gemb19OFtfnEYcDqKOZRFTpiEJEw&oe=6B3A65B5",
+        "https://scontent-lax3-2.cdninstagram.com/v/t39.30808-6/981861370_1201832079076644_418064534821997664_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=111&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=LQuzfWFj_l8Q7kNvwGsDafM&_nc_oc=AdoqMNb_CqkgEHJ7HznDTm5FBcnv85Zs7llV7zLRTEkxYPGbfOrbpc8OeyPTXjJo3TI&_nc_zt=23&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=ZISs5RViD_CWMRsq2ZOgYg&_nc_ss=7870f&_nc_ct=FQQlAhUKLDwVChUCAAAA&oh=00_AQa2LlIKtUzaoT_P4mq0JdGjnwOZGVjDj0_l-SUdTnMekw&oe=6B3A8076",
+        "https://scontent-lax3-2.cdninstagram.com/v/t39.30808-6/981911117_1201852012407984_4426074515843447860_n.jpg?stp=c327.0.984.983a_dst-jpg_e35_s640x640_tt6&_nc_cat=103&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=JbvTVKs2e6kQ7kNvwErVwhy&_nc_oc=Adpfb22xYco2jNZZfs6i20dwJud-UTagfs_lzhHNTbwUfjblkYGnXOtUgfy5srDD9Eg&_nc_zt=23&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=rnGCXXwBsCNVgiReeqQTag&_nc_ss=7870f&_nc_ct=FQQlAhUKLDwVChUCAAAA&oh=00_AQam5PUG3BhuFVuhUg_ZptGPe7B7_CmZe8n595VLUiVozQ&oe=6B3A765C",
+        "https://scontent-lax3-2.cdninstagram.com/v/t39.30808-6/981911117_1201852012407984_4426074515843447860_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=103&_nc_map=urlgen_bucketless&ig_cache_key=NDA2MzM5MTI0Mjk5NDk1NDAzMg%3D%3D.3-ccb7-5&ccb=7-5&_nc_sid=58cdad&efg=eyJ2ZW5jb2RlX3RhZyI6IkZFRUQueHBpZHIuMTYzOS5zZHIucmVndWxhcl9waG90by5DMy4hQWJDUXQ3a0hWZ0cifQ%3D%3D&_nc_ohc=JbvTVKs2e6kQ7kNvwErVwhy&_nc_oc=Adpfb22xYco2jNZZfs6i20dwJud-UTagfs_lzhHNTbwUfjblkYGnXOtUgfy5srDD9Eg&_nc_zt=23&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=ZISs5RViD_CWMRsq2ZOgYg&_nc_ss=7870f&_nc_ct=FQQlAhUKLDwVCBUCJQQAAAA&oh=00_AQYmaTUvC9RrW0BoODy7hYI0-YqWMhfBBdYle-vSjdBeBw&oe=6B3A765C",
+        "https://scontent-lax3-2.cdninstagram.com/v/t51.82787-19/656164591_18158630926441725_8837074373419433829_n.jpg?stp=dst-jpg_s150x150_tt6&_nc_cat=110&_nc_map=urlgen_bucketless&ig_cache_key=GO9GHCf9XPq5LYNAAGV-X2FSmKN6bmNDAQAB1501500j-ccb7-5&ccb=7-5&_nc_sid=669407&efg=eyJ2ZW5jb2RlX3RhZyI6InByb2ZpbGVfcGljLnd3dy4xMDgwLkMzIn0%3D&_nc_ohc=sr2IcE2N81kQ7kNvwGCrr0q&_nc_oc=AdorT6UFwqk2zMyHs-iC6dsoJd4AWfR8Wir0MFEnx6L8IXvPwZZbfi9lIYu84mxdwyY&_nc_zt=24&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=ZISs5RViD_CWMRsq2ZOgYg&_nc_ss=7870f&_nc_ct=FQQlChUKLDwVAhUCAAAA&oh=00_AQbZp41nnU6XpQOkEgVvZMwmyIU7Ah-7r2RYNOk7Nkxs5Q&oe=6B3A64DF",
+        "https://scontent-lax7-1.cdninstagram.com/v/t39.30808-6/939817974_1193319616594557_4810706127035503814_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=109&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=uSs1X20p94UQ7kNvwELBzGE&_nc_oc=AdobQ9zxG0QZhOHlMc8Z0BSZvwDy7kXLsfDJ7-qc2WswwgAGW-f7CqZvBhJqKp7wNss&_nc_zt=23&_nc_ht=scontent-lax7-1.cdninstagram.com&_nc_gid=ZISs5RViD_CWMRsq2ZOgYg&_nc_ss=7870f&_nc_ct=FQQlAhUKLDwVChUCAAAA&oh=00_AQZwYAX74mbKENuTNMGVznXB-DU4v1v9ql-i-Zog-JeqVA&oe=6B3A9156",
+        "https://scontent-lax7-1.cdninstagram.com/v/t39.30808-6/985661104_1201902225736296_7968932209079720001_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=101&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=aw67vhpj9foQ7kNvwGzlKaK&_nc_oc=AdrfLlkqW9cZWjJkS_55tRBWu5PrNtJMmtM2zYyWJ_1TK0bnxoKpPPWre9tZ3J_9CGE&_nc_zt=23&_nc_ht=scontent-lax7-1.cdninstagram.com&_nc_gid=ZISs5RViD_CWMRsq2ZOgYg&_nc_ss=7870f&_nc_ct=FQQlAhUKLDwVChUCAAAA&oh=00_AQYWKXGubx82u8dCeCYTpgVpNzAUD-J2woHt0948qMca1g&oe=6B3A8593"
+      ],
+      "items": [
+        {
+          "id": "instagram_45cd9b3c603a",
+          "name": "只要",
+          "itemType": "dish",
+          "foodCategory": "food",
+          "purchaseCondition": "standard",
+          "dateReviewRequired": true,
+          "priceEvidenceSource": "caption",
+          "priceEvidenceQuote": "$12",
+          "priceEvidenceText": "可以加購🧡三文魚碟🧡 只要 $12",
+          "branchScope": "all-hk",
+          "branchEvidenceText": "間：即日起～售完即止 📍加購分店：壽司郎全線分店 ✨加購方法：堂食或外賣自取消費，即可以加購價$3️⃣9️⃣購買「三文魚壽司碟」乙隻 🤯今次真係可以連碟都食埋！？快啲加",
+          "dateConfidence": "not-stated",
+          "dateReviewReason": "No item-specific sale period was reliably associated with this item.",
+          "priceText": "$12",
+          "priceSource": "ambiguous-caption",
+          "priceConfidence": "ambiguous-currency"
+        },
+        {
+          "id": "instagram_50dbeb89a80e",
+          "name": "生三文魚拌芥末沙律醬海苔包",
+          "itemType": "dish",
+          "foodCategory": "food",
+          "purchaseCondition": "standard",
+          "dateReviewRequired": true,
+          "priceEvidenceSource": "caption",
+          "priceEvidenceQuote": "$12",
+          "priceEvidenceText": "脆海苔一啖包起～ 🍣 生三文魚拌芥末沙律醬海苔包｜$12",
+          "branchScope": "all-hk",
+          "branchEvidenceText": "間：即日起～售完即止 📍加購分店：壽司郎全線分店 ✨加購方法：堂食或外賣自取消費，即可以加購價$3️⃣9️⃣購買「三文魚壽司碟」乙隻 🤯今次真係可以連碟都食埋！？快啲加",
+          "dateConfidence": "not-stated",
+          "dateReviewReason": "No item-specific sale period was reliably associated with this item.",
+          "priceText": "$12",
+          "priceSource": "ambiguous-caption",
+          "priceConfidence": "ambiguous-currency"
+        },
+        {
+          "id": "instagram_c3aaab493c4b",
+          "name": "堂食或外賣自取消費，即可以加購價",
+          "itemType": "dish",
+          "foodCategory": "food",
+          "purchaseCondition": "standard",
+          "dateReviewRequired": true,
+          "priceEvidenceSource": "caption",
+          "priceEvidenceQuote": "$3",
+          "priceEvidenceText": "郎全線分店 ✨加購方法：堂食或外賣自取消費，即可以加購價$3",
+          "branchScope": "all-hk",
+          "branchEvidenceText": "間：即日起～售完即止 📍加購分店：壽司郎全線分店 ✨加購方法：堂食或外賣自取消費，即可以加購價$3️⃣9️⃣購買「三文魚壽司碟」乙隻 🤯今次真係可以連碟都食埋！？快啲加",
+          "dateConfidence": "not-stated",
+          "dateReviewReason": "No item-specific sale period was reliably associated with this item.",
+          "priceText": "$3",
+          "priceSource": "ambiguous-caption",
+          "priceConfidence": "ambiguous-currency"
+        }
+      ],
+      "reviewReasons": [
+        "A price was present without an explicit HKD marker; its numeric value was not imported.",
+        "Instagram-derived menu changes require human review before publishing.",
+        "No item-specific sale dates were confidently available; verify dates manually.",
+        "Only public caption text and exposed image URLs are extracted; text inside carousel images is not OCRed."
+      ],
+      "observedAt": "2026-12-30T15:00:07+08:00",
+      "discoverySources": [
+        "instagram-profile"
+      ]
+    }
+  ]
 }
