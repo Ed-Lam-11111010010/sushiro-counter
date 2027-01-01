@@ -4,12 +4,89 @@
   "profileUrl": "https://www.instagram.com/sushiro.hk/",
   "sourceMethod": "public-html-best-effort",
   "profileFetchStatus": "success",
-  "postDiscoveryStatus": "none",
-  "sourceStatus": "profile_only",
+  "postDiscoveryStatus": "found",
+  "sourceStatus": "posts_found",
+  "discoveryComplete": true,
+  "discoveryCoverage": "public-html-best-effort-not-exhaustive",
+  "sourceFailures": [],
+  "discoverySourceCounts": {
+    "instagramProfileAnchors": 12,
+    "officialWebsiteLinks": 0,
+    "publicSearchRssLinks": 0
+  },
   "requiresReview": true,
   "limitations": [
-    "No public post candidate was available in this run.",
-    "Profile HTTP access succeeded, but the returned HTML exposed no public post links; client-rendered Instagram content may require a supported API or manual source entry."
+    "Public HTML discovery covers only the links exposed by the accessible pages and does not prove account-wide post completeness.",
+    "Reused 10 previously verified post page(s); known post pages refresh at most once every 12 hours."
   ],
-  "posts": []
+  "posts": [
+    {
+      "url": "https://www.instagram.com/p/DhUncGQhLWQ/",
+      "postId": "DhUncGQhLWQ",
+      "contentFingerprint": "e0e803fb590403e7a1029541e7a66b1421ce9732c8be08acff13a48c730f59cf",
+      "extractionMethod": "public-html-meta-caption-and-exposed-media",
+      "extractionVersion": "instagram-caption-v3",
+      "authorEvidence": {
+        "account": "sushiro.hk",
+        "sourceField": "og:description",
+        "evidenceText": "sushiro.hk 建立於",
+        "confidence": "high"
+      },
+      "status": "needs_review",
+      "verificationStatus": "unverified",
+      "reviewStatus": "review-only",
+      "requiresReview": true,
+      "publishedAt": "2026-12-23",
+      "startDate": null,
+      "endDate": null,
+      "dateScope": "none",
+      "supplyCondition": "until-sold-out",
+      "caption": "231 likes, 0 comments - sushiro.hk 建立於 December 23, 2026 : \"＼🎅🏻🎄Merry Christmas！期間限定・大人風甜蜜☕️🎀／ 🪄甜品郎施展魔法！送上大人風「焦糖成熟風味」甜蜜❤️ 今年聖誕🎄唔止食壽司， 仲要同摯愛一齊細味呢份微澀餘韻嘅節日甜品～✨ 🍮焦糖馬斯卡彭慕絲蛋糕｜$27 📅販售期間：12月17日～售完即止 🪞琥珀色鏡面焦糖： 深啡色焦糖，更添焦糖濃香✨ 🤍馬斯卡彭慕絲： 🇮🇹意大利&🇳🇿紐西蘭2種忌廉芝士 打造如白雪般豐盈綿密嘅慕絲✨ 🍫朱古力海綿蛋糕底：用上日本產小麥粉🌾 ☕️加入少許咖啡糖漿，打造Tiramisu風味✨🍰！ 🎅🏻🎄聖誕節快啲嚟壽司郎，用一份甜蜜為聖誕大餐畫上完美句號！❤️ ·꙳⋆𖢔𖠰𖢔·꙳⋆⋆꙳•❅‧₊⋆☃︎‧❆₊⋆·꙳⋆𖢔𖠰𖢔·꙳⋆⋆꙳•❅‧₊⋆☃︎‧❆₊⋆ 🔸【冬日拖羅祭】月中加推限定商品 12 月 17 日（四）起，於全線分店有售 🔸 期間限定商品數量有限，售完即止 🔸 詳情請向店員查詢 ———————————————————————— #壽司郎 #スシロー #SUSHIRO #香港壽司郎 #冬日拖羅祭 #MerryChristmas #聖誕甜品 #聖誕大餐 #焦糖馬斯卡彭慕絲蛋糕\".",
+      "imageUrls": [
+        "https://scontent-lax3-1.cdninstagram.com/v/t39.30808-6/891981736_1144445131482006_5818289026517864615_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=104&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=jo-xPnmGNvQQ7kNvwFoaz9n&_nc_oc=AdqzjhRMFzsOP3QivakyrcXej50M-I5svVHSkozsj2kCA9CIBxBswsmGhTqIfnF7K04&_nc_zt=23&_nc_ht=scontent-lax3-1.cdninstagram.com&_nc_gid=6i6ptkwm8aTMiUtbrdut3w&_nc_ss=7870f&_nc_ct=FQQlAhUKLDwVChUCAAAA&oh=00_AQVcWo5nQg5JbPfQMr0FpEiwQJSrrRRLg1jKCyYjEsANpA&oe=6B32D7F8",
+        "https://scontent-lax3-1.cdninstagram.com/v/t39.30808-6/933120926_1170425822217270_6860367484880094399_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=108&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=C0VAh9NGKygQ7kNvwGtbp66&_nc_oc=AdpJX9YYZgQY-pts7uGm9glILl8et6pWeMsOJGQvXDvU3nvJ7oEAozEzXK-6v_YKFwM&_nc_zt=23&_nc_ht=scontent-lax3-1.cdninstagram.com&_nc_gid=6i6ptkwm8aTMiUtbrdut3w&_nc_ss=7870f&_nc_ct=FQQlFBUKLDwVChUCAAAA&oh=00_AQWYJtXWAdWRRCiZN7LcTRSyCN08bgjG8vJkua5I3waOkQ&oe=6B32BC22",
+        "https://scontent-lax3-1.cdninstagram.com/v/t39.30808-6/938447377_1193000743293111_4910686692398859554_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=110&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=jQad1toAkt0Q7kNvwFbgU_J&_nc_oc=AdoGserhpFFJWEiMpVu1cZJrRqvVBRKixErHjFRsWjKJzYaKvEpXWa8O5vuw0cbLBE8&_nc_zt=23&_nc_ht=scontent-lax3-1.cdninstagram.com&_nc_gid=6i6ptkwm8aTMiUtbrdut3w&_nc_ss=7870f&_nc_ct=FQQlAhUKLDwVChUCAAAA&oh=00_AQXWkm23GMvFTTger_rXO5ldFv5qOMmTBNeeAE_L2LC1Dg&oe=6B32D6E2",
+        "https://scontent-lax3-1.cdninstagram.com/v/t39.30808-6/939720104_1182813780978474_4572100565341701520_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=106&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=5XanW-KCOzwQ7kNvwF9GgPM&_nc_oc=AdrPvXSKhrNHxu-rRHWjI87aFyTS3CnO4oLfbDQv1oe9EcqFqJw5mZyX9rYMIsAcfxM&_nc_zt=23&_nc_ht=scontent-lax3-1.cdninstagram.com&_nc_gid=6i6ptkwm8aTMiUtbrdut3w&_nc_ss=7870f&_nc_ct=FQQlAhUKLDwVChUCAAAA&oh=00_AQW_eM1Mg63OCNM86lSHZr_5EoTudPqagEGzBm_qrXRixg&oe=6B32C569",
+        "https://scontent-lax3-2.cdninstagram.com/v/t39.30808-6/933353236_1189296713663514_563781225779396308_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=111&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=tFzI87yW6PIQ7kNvwE5Bloo&_nc_oc=AdohTOVKYJaiRTL6dwnOjwyHGFI8C4pCEk9c1Swl8HAzFleIObHWhR2md-usN45utbs&_nc_zt=23&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=6i6ptkwm8aTMiUtbrdut3w&_nc_ss=7870f&_nc_ct=FQQlFBUKLDwVChUCAAAA&oh=00_AQWg5mYX4G9QTKC4Q4lgi86ypu9w1s75F5WCr6w9yvsoAw&oe=6B32B47C",
+        "https://scontent-lax3-2.cdninstagram.com/v/t39.30808-6/935326413_1188159253777260_1519748175673929544_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=103&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=ryexkkYaTq8Q7kNvwEcXqz5&_nc_oc=AdrC6Jc0RUM7TdDkJhERXzyEyysKIE7XNS6oEUjV8JnNOjOTIz7grT8GTcMXYg5jLi4&_nc_zt=23&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=6i6ptkwm8aTMiUtbrdut3w&_nc_ss=7870f&_nc_ct=FQQlAhUKLDwVChUCAAAA&oh=00_AQVHlg7cwX3Xhvhw_Th9SOiYNRUkRa6vWOUcdiMdVcPpCA&oe=6B32C19E",
+        "https://scontent-lax3-2.cdninstagram.com/v/t39.30808-6/935590695_1188160037110515_5803560463116489335_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=106&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=dbU2sXwHOgYQ7kNvwEntw-E&_nc_oc=AdpQMkqjkCS63kCD3P3SSnybnlebDvIvKNE4WkT_W5TrDxFdITtLu6MHmJ5H51QDcf0&_nc_zt=23&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=6i6ptkwm8aTMiUtbrdut3w&_nc_ss=7870f&_nc_ct=FQQlAhUKLDwVChUCAAAA&oh=00_AQX-LvI3wbZqeRhY9mN5pOBdFXB1hdrlzNpq_jDrt2yCLA&oe=6B32B4F5",
+        "https://scontent-lax3-2.cdninstagram.com/v/t39.30808-6/939060855_1190097906916728_8586481126574781093_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=100&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=4fncHoJDG80Q7kNvwHwkz3x&_nc_oc=AdouURJ4JJI1sMlLaPFmcOUX7K3VtN9hKYkHbPmOqbNP2KGnsc_42CXK7aHkoJ4qlbk&_nc_zt=23&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=6i6ptkwm8aTMiUtbrdut3w&_nc_ss=7870f&_nc_ct=FQQlAhUKLDwVChUCAAAA&oh=00_AQXXJBTYrdCitGnD7Yt_xKGnZNb6s9m_0hPA9TeslWjyIQ&oe=6B32C9A7",
+        "https://scontent-lax3-2.cdninstagram.com/v/t51.82787-15/961616491_18186308374441725_6601304556322486018_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=107&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=XIR1pGVju6IQ7kNvwHW_uei&_nc_oc=AdpvBPFgePd0b2fkv_9UkAw6e-mWTS7ciQYhWVO9KbZ2UhWqw7ObHZb0LvCDdWwx6TQ&_nc_zt=23&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=6i6ptkwm8aTMiUtbrdut3w&_nc_ss=7870f&_nc_ct=FQQlBhUKLDwVChUOAAAA&oh=00_AQXMGivSkqojl3SCXp58pQDRhyCPHMoKclgWTWjFJpgPJg&oe=6B32B067",
+        "https://scontent-lax3-2.cdninstagram.com/v/t51.82787-19/656164591_18158630926441725_8837074373419433829_n.jpg?stp=dst-jpg_s150x150_tt6&_nc_cat=110&_nc_map=urlgen_bucketless&ig_cache_key=GO9GHCf9XPq5LYNAAGV-X2FSmKN6bmNDAQAB1501500j-ccb7-5&ccb=7-5&_nc_sid=669407&efg=eyJ2ZW5jb2RlX3RhZyI6InByb2ZpbGVfcGljLnd3dy4xMDgwLkMzIn0%3D&_nc_ohc=e4HrS8anhEoQ7kNvwHjrk1_&_nc_oc=Adq7-phshlDoVlMWV9Ds_ZfEYx4I67k0BlXpUgK4x03ua0vbQRtTzV9JPA28cGqVPnk&_nc_zt=24&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=6i6ptkwm8aTMiUtbrdut3w&_nc_ss=7870f&_nc_ct=FQQlChUKLDwVAhUCAAAA&oh=00_AQWMi8BiIdxWU2h1fDl6eiBkzKuXynGG9kv1-xReysN0YQ&oe=6B32B41F",
+        "https://scontent-lax7-1.cdninstagram.com/v/t39.30808-6/939817974_1193319616594557_4810706127035503814_n.jpg?stp=c216.0.648.648a_dst-jpg_e35_s640x640_tt6&_nc_cat=109&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=SyiPhjdLmWAQ7kNvwFg_pAd&_nc_oc=AdrWZaGBUhtr6O0YprXsLLb7e6HeM9UhRY9BXL_1ge2wj0SmJG1bhr_6_73VDco5pUA&_nc_zt=23&_nc_ht=scontent-lax7-1.cdninstagram.com&_nc_gid=YP4C_0omO-m9Kp_P9TRQGg&_nc_ss=7870f&_nc_ct=FQQlAhUKLDwVChUCAAAA&oh=00_AQXFDG6HAxMy34uWAewmIOHybNu2hBu4b2TA33VD4_H0kg&oe=6B32A856",
+        "https://scontent-lax7-1.cdninstagram.com/v/t39.99422-6/981191029_1198508562729131_1523277717662064117_n.png?stp=dst-jpg_e35_tt6&_nc_cat=104&_nc_map=urlgen_bucketless&ig_cache_key=NDA1OTA0MjYxODg0NjUyNDgxNg%3D%3D.3-ccb7-5&ccb=7-5&_nc_sid=58cdad&efg=eyJ2ZW5jb2RlX3RhZyI6IkZFRUQueHBpZHIuMTA4MC5zZHIucmVndWxhcl9waG90by5DMy4hQWJDUXQ3a0hWZ0cifQ%3D%3D&_nc_ohc=1zsAwQDh6BoQ7kNvwHgUVVf&_nc_oc=AdoO1NMNtdEUMMjSa2mSuLcC-A_VHNvZmai9CqNvVFLZEyc83vlt44V-mlZNc6BRtks&_nc_zt=14&_nc_ht=scontent-lax7-1.cdninstagram.com&_nc_gid=6i6ptkwm8aTMiUtbrdut3w&_nc_ss=7870f&_nc_ct=FQQlAhUKLDwVCBUCJQQAAAA&oh=00_AQV27B96XV4GAZmQsDEwOJxA75V71WlvqnRNWuCVLNLCsA&oe=6B32C093"
+      ],
+      "items": [
+        {
+          "id": "instagram_49144abada50",
+          "name": "焦糖馬斯卡彭慕絲蛋糕",
+          "itemType": "dish",
+          "foodCategory": "food",
+          "purchaseCondition": "standard",
+          "dateReviewRequired": true,
+          "priceEvidenceSource": "caption",
+          "priceEvidenceQuote": "$27",
+          "priceEvidenceText": "餘韻嘅節日甜品～✨ 🍮焦糖馬斯卡彭慕絲蛋糕｜$27",
+          "branchScope": "all-hk",
+          "branchEvidenceText": "限定商品 12 月 17 日（四）起，於全線分店有售 🔸 期間限定商品數量有限，售完即止 🔸 詳情請向店員查詢 ———————————————————————— #壽司",
+          "dateConfidence": "ambiguous",
+          "dateReviewReason": "A nearby sale period could not be confidently associated with this item.",
+          "priceText": "$27",
+          "priceSource": "ambiguous-caption",
+          "priceConfidence": "ambiguous-currency"
+        }
+      ],
+      "reviewReasons": [
+        "A price was present without an explicit HKD marker; its numeric value was not imported.",
+        "A sale-period marker could not be confidently assigned to an item; the nearby item remains undated for review.",
+        "Instagram-derived menu changes require human review before publishing.",
+        "No item-specific sale dates were confidently available; verify dates manually.",
+        "Only public caption text and exposed image URLs are extracted; text inside carousel images is not OCRed."
+      ],
+      "observedAt": "2026-12-24T18:00:07+08:00",
+      "discoverySources": [
+        "instagram-profile"
+      ]
+    }
+  ]
 }
