@@ -1,7 +1,191 @@
 {
-  "baseHead": "0295f988db7f6ccc3c3d301fcd6040dac4077d99",
-  "candidateHead": "28f3ef897bbdac498fd14476a71123ea8e98772c",
+  "baseHead": "d711d2cf9db5fb12c6588c89c5b463b8a64f7ea8",
+  "candidateHead": "1458efec2a33361d0fecb15f2bcf0b2a3a3e03e2",
   "candidatePullRequests": [
+    {
+      "discoveryComplete": true,
+      "headSha": "57352c45f9682028d6b9802cb421e4ba3687da66",
+      "postCount": 11,
+      "postDiscoveryStatus": "found",
+      "pullRequest": 27,
+      "sourceStatus": "posts_found"
+    },
+    {
+      "discoveryComplete": true,
+      "headSha": "b72dd2d6740f6e613aa609c662b2a8fd1d31e3cd",
+      "postCount": 1,
+      "postDiscoveryStatus": "found",
+      "pullRequest": 28,
+      "sourceStatus": "posts_found"
+    },
+    {
+      "discoveryComplete": true,
+      "headSha": "7ef44e46ce1b50034ac461a0a353f51646e83ecd",
+      "postCount": 7,
+      "postDiscoveryStatus": "found",
+      "pullRequest": 30,
+      "sourceStatus": "posts_found"
+    },
+    {
+      "discoveryComplete": true,
+      "headSha": "8407cb17a109602638d780876a8d0a7118bca2c3",
+      "postCount": 2,
+      "postDiscoveryStatus": "found",
+      "pullRequest": 32,
+      "sourceStatus": "posts_found"
+    },
+    {
+      "discoveryComplete": true,
+      "headSha": "43123643e6a8418f3abf109c656864b9aaea333d",
+      "postCount": 3,
+      "postDiscoveryStatus": "found",
+      "pullRequest": 33,
+      "sourceStatus": "posts_found"
+    },
+    {
+      "discoveryComplete": true,
+      "headSha": "17eb111f9a831da4a5d06e44e9e9312dc9dc341b",
+      "postCount": 1,
+      "postDiscoveryStatus": "found",
+      "pullRequest": 34,
+      "sourceStatus": "posts_found"
+    },
+    {
+      "discoveryComplete": true,
+      "headSha": "82f005bf9b3eeba085d2bb4ca1944509c7f0ac50",
+      "postCount": 3,
+      "postDiscoveryStatus": "found",
+      "pullRequest": 35,
+      "sourceStatus": "posts_found"
+    },
+    {
+      "discoveryComplete": true,
+      "headSha": "8da4c336b144454e389a47e446b35fe7ad4cd816",
+      "postCount": 1,
+      "postDiscoveryStatus": "found",
+      "pullRequest": 36,
+      "sourceStatus": "posts_found"
+    },
+    {
+      "discoveryComplete": true,
+      "headSha": "1d1cfbfcad103c51a2cdd05e047147f25b0f7fa9",
+      "postCount": 1,
+      "postDiscoveryStatus": "found",
+      "pullRequest": 37,
+      "sourceStatus": "posts_found"
+    },
+    {
+      "discoveryComplete": true,
+      "headSha": "4ada517be47a381c9a6afa2d0938ad72c6510d17",
+      "postCount": 1,
+      "postDiscoveryStatus": "found",
+      "pullRequest": 38,
+      "sourceStatus": "posts_found"
+    },
+    {
+      "discoveryComplete": true,
+      "headSha": "2c3ea930fe4208cfbaef09807e78a83f376cdbc9",
+      "postCount": 1,
+      "postDiscoveryStatus": "found",
+      "pullRequest": 39,
+      "sourceStatus": "posts_found"
+    },
+    {
+      "discoveryComplete": true,
+      "headSha": "9490129b647a3156bb7929c123a8da91f8123c6c",
+      "postCount": 1,
+      "postDiscoveryStatus": "found",
+      "pullRequest": 40,
+      "sourceStatus": "posts_found"
+    },
+    {
+      "discoveryComplete": true,
+      "headSha": "c12194e572f77625915227c2d0dce7f7a1fa7ac6",
+      "postCount": 1,
+      "postDiscoveryStatus": "found",
+      "pullRequest": 41,
+      "sourceStatus": "posts_found"
+    },
+    {
+      "discoveryComplete": true,
+      "headSha": "85b7bd8406fd36abbb18b9ee2868d14b2784363e",
+      "postCount": 1,
+      "postDiscoveryStatus": "found",
+      "pullRequest": 42,
+      "sourceStatus": "posts_found"
+    },
+    {
+      "discoveryComplete": true,
+      "headSha": "e49f85bb49cb5ed54d47103799fc3c5eaa56124c",
+      "postCount": 1,
+      "postDiscoveryStatus": "found",
+      "pullRequest": 43,
+      "sourceStatus": "posts_found"
+    },
+    {
+      "discoveryComplete": true,
+      "headSha": "1e6f33690d942c379c41cfb79d950f7adb92dd1c",
+      "postCount": 1,
+      "postDiscoveryStatus": "found",
+      "pullRequest": 44,
+      "sourceStatus": "posts_found"
+    },
+    {
+      "discoveryComplete": true,
+      "headSha": "560ab5750868706d46dcb81c9a8ffc606d7a8661",
+      "postCount": 2,
+      "postDiscoveryStatus": "found",
+      "pullRequest": 46,
+      "sourceStatus": "posts_found"
+    },
+    {
+      "discoveryComplete": true,
+      "headSha": "54a5b7a0b002b44cb72b296a861eb593e8b13872",
+      "postCount": 1,
+      "postDiscoveryStatus": "found",
+      "pullRequest": 47,
+      "sourceStatus": "posts_found"
+    },
+    {
+      "discoveryComplete": true,
+      "headSha": "23ae79746ce241a574ced7cd3f4f3c124278e3c8",
+      "postCount": 1,
+      "postDiscoveryStatus": "found",
+      "pullRequest": 48,
+      "sourceStatus": "posts_found"
+    },
+    {
+      "discoveryComplete": true,
+      "headSha": "4725733c69c9959b6a3940091e8801ad7b6deb95",
+      "postCount": 1,
+      "postDiscoveryStatus": "found",
+      "pullRequest": 49,
+      "sourceStatus": "posts_found"
+    },
+    {
+      "discoveryComplete": true,
+      "headSha": "0543cab1974c5c71f27c2e83841967366538a8bd",
+      "postCount": 1,
+      "postDiscoveryStatus": "found",
+      "pullRequest": 50,
+      "sourceStatus": "posts_found"
+    },
+    {
+      "discoveryComplete": true,
+      "headSha": "119ad300e18def01376a008dccdcab9ce1566d93",
+      "postCount": 1,
+      "postDiscoveryStatus": "found",
+      "pullRequest": 51,
+      "sourceStatus": "posts_found"
+    },
+    {
+      "discoveryComplete": true,
+      "headSha": "77b19d77bebf90927df27c1502f7d98f07cf8b9d",
+      "postCount": 2,
+      "postDiscoveryStatus": "found",
+      "pullRequest": 52,
+      "sourceStatus": "posts_found"
+    },
     {
       "discoveryComplete": true,
       "headSha": "28f3ef897bbdac498fd14476a71123ea8e98772c",
@@ -9,32 +193,144 @@
       "postDiscoveryStatus": "found",
       "pullRequest": 53,
       "sourceStatus": "posts_found"
+    },
+    {
+      "discoveryComplete": true,
+      "headSha": "8e92ad2ceddf7d6d679daacd840d2b588c43fe70",
+      "postCount": 1,
+      "postDiscoveryStatus": "found",
+      "pullRequest": 54,
+      "sourceStatus": "posts_found"
+    },
+    {
+      "discoveryComplete": true,
+      "headSha": "207560fdc00ea4c63a3fb3e20c3b00b3771164ff",
+      "postCount": 1,
+      "postDiscoveryStatus": "found",
+      "pullRequest": 55,
+      "sourceStatus": "posts_found"
+    },
+    {
+      "discoveryComplete": true,
+      "headSha": "12f64925809843ded4430b92354d53b805b006ba",
+      "postCount": 2,
+      "postDiscoveryStatus": "found",
+      "pullRequest": 56,
+      "sourceStatus": "posts_found"
+    },
+    {
+      "discoveryComplete": true,
+      "headSha": "192a4fc329a2c57cc712c90aeaeba64b7e73ebfd",
+      "postCount": 1,
+      "postDiscoveryStatus": "found",
+      "pullRequest": 57,
+      "sourceStatus": "posts_found"
+    },
+    {
+      "discoveryComplete": true,
+      "headSha": "89194875e5aafa05e8e7dcdd79746aeb4e5677d9",
+      "postCount": 1,
+      "postDiscoveryStatus": "found",
+      "pullRequest": 59,
+      "sourceStatus": "posts_found"
+    },
+    {
+      "discoveryComplete": true,
+      "headSha": "b69cc59d50a5dd1b7fb3f4cfa8db77752fe7a5d1",
+      "postCount": 1,
+      "postDiscoveryStatus": "found",
+      "pullRequest": 60,
+      "sourceStatus": "posts_found"
+    },
+    {
+      "discoveryComplete": true,
+      "headSha": "a6b82488d4d52e5896af5e5cd167eab95286abe8",
+      "postCount": 1,
+      "postDiscoveryStatus": "found",
+      "pullRequest": 61,
+      "sourceStatus": "posts_found"
+    },
+    {
+      "discoveryComplete": true,
+      "headSha": "987b02f4f9cd1a73ab082ed540ba9247ea7bea52",
+      "postCount": 1,
+      "postDiscoveryStatus": "found",
+      "pullRequest": 62,
+      "sourceStatus": "posts_found"
+    },
+    {
+      "discoveryComplete": true,
+      "headSha": "f3e35f1140742b8f5de93ac3b96baffd276a2c94",
+      "postCount": 1,
+      "postDiscoveryStatus": "found",
+      "pullRequest": 63,
+      "sourceStatus": "posts_found"
+    },
+    {
+      "discoveryComplete": true,
+      "headSha": "379eaf76c4ce56c3b6c8f7d053ceb2464e50880e",
+      "postCount": 1,
+      "postDiscoveryStatus": "found",
+      "pullRequest": 64,
+      "sourceStatus": "posts_found"
+    },
+    {
+      "discoveryComplete": true,
+      "headSha": "97996d4c79806707dcf60519515885a7493426c8",
+      "postCount": 1,
+      "postDiscoveryStatus": "found",
+      "pullRequest": 65,
+      "sourceStatus": "posts_found"
+    },
+    {
+      "discoveryComplete": true,
+      "headSha": "d7bcc8135e1b6ec36b960de5a81e355698c588e2",
+      "postCount": 1,
+      "postDiscoveryStatus": "found",
+      "pullRequest": 66,
+      "sourceStatus": "posts_found"
+    },
+    {
+      "discoveryComplete": true,
+      "headSha": "e0a40a848ed12ece3b3c6323872ad7a5b2c40ed4",
+      "postCount": 2,
+      "postDiscoveryStatus": "found",
+      "pullRequest": 71,
+      "sourceStatus": "posts_found"
+    },
+    {
+      "discoveryComplete": true,
+      "headSha": "1458efec2a33361d0fecb15f2bcf0b2a3a3e03e2",
+      "postCount": 1,
+      "postDiscoveryStatus": "found",
+      "pullRequest": 72,
+      "sourceStatus": "posts_found"
     }
   ],
   "completeDiscovery": true,
   "diff": {
-    "addedPromotionIds": [
-      "instagram-new-items-2026-12-17"
-    ],
-    "beforeSha256": "0b2e66bd7e6a55d2fcc1dfeb3ea73aa34adc38cdfb2ecdce5f44884c8fd19f64",
-    "existingPromotionCount": 5,
+    "addedPromotionIds": [],
+    "beforeSha256": "b73016c702d52271ee6bc8915e151657a22467c0e2a96c72b64a9dadb8e7f14e",
+    "existingPromotionCount": 6,
     "mode": "dry-run",
     "policyVersion": "sushiro-instagram-autopublish-v3",
     "promotionsPath": "data/promotions.json",
     "proposedPromotionCount": 6,
-    "proposedSha256": "b73016c702d52271ee6bc8915e151657a22467c0e2a96c72b64a9dadb8e7f14e",
+    "proposedSha256": "d94ddb31ea636e7af06470695ad26852b1f8b8979bd2c00364d895c90b7ea1a1",
     "removedPromotionIds": [],
     "schemaVersion": 1,
-    "updatedVerifiedPromotionIds": [],
+    "updatedVerifiedPromotionIds": [
+      "instagram-new-items-2026-12-17"
+    ],
     "wouldChangePromotions": true
   },
   "policyVersion": "sushiro-instagram-autopublish-v3",
-  "rollbackBase": "0295f988db7f6ccc3c3d301fcd6040dac4077d99",
+  "rollbackBase": "d711d2cf9db5fb12c6588c89c5b463b8a64f7ea8",
   "schemaVersion": 1,
   "sha256": {
-    "data/promotions.json": "3dcb8c823ad700d07ca4a7a4902261bcd908c1da0dda28c74f203f72e50f5a9b",
-    "index.html": "0f82eb3d1c175db7d07b61989566b012ca9a77f38f4dd97c1211154ddd110657",
-    "menu.json": "1b61addce0fce949298105eba4649ff9f4ebd82a408c8a775d6bc4b6a238fac3"
+    "data/promotions.json": "fc6cbdfd5365cb718c7e53fbf0d5681db04acfd4ae4d2516975594eb725dcb8b",
+    "index.html": "207f8b8c7365f4f7906e4e1bc829f481568a4c5056961424726e0ca6ca210656",
+    "menu.json": "007854b2d8fdeea1feddf9ab701c1726438c3a8050d8a66c3aaeceb687adb33b"
   },
-  "verifiedAt": "2026-12-31T15:20:36.851295+08:00"
+  "verifiedAt": "2027-01-01T16:55:08.699806+08:00"
 }
