@@ -4,12 +4,105 @@
   "profileUrl": "https://www.instagram.com/sushiro.hk/",
   "sourceMethod": "public-html-best-effort",
   "profileFetchStatus": "success",
-  "postDiscoveryStatus": "none",
-  "sourceStatus": "profile_only",
+  "postDiscoveryStatus": "found",
+  "sourceStatus": "posts_found",
+  "discoveryComplete": true,
+  "discoveryCoverage": "public-html-best-effort-not-exhaustive",
+  "sourceFailures": [],
+  "discoverySourceCounts": {
+    "instagramProfileAnchors": 12,
+    "officialWebsiteLinks": 0,
+    "publicSearchRssLinks": 0
+  },
   "requiresReview": true,
   "limitations": [
-    "No public post candidate was available in this run.",
-    "Profile HTTP access succeeded, but the returned HTML exposed no public post links; client-rendered Instagram content may require a supported API or manual source entry."
+    "Public HTML discovery covers only the links exposed by the accessible pages and does not prove account-wide post completeness."
   ],
-  "posts": []
+  "posts": [
+    {
+      "url": "https://www.instagram.com/p/Dhhfa61QlqC/",
+      "postId": "Dhhfa61QlqC",
+      "contentFingerprint": "730f9d31ad1ef44b28a91581510c24a66e4e32ab63340cef4c7c09f94559f84b",
+      "extractionMethod": "public-html-meta-caption-and-exposed-media",
+      "extractionVersion": "instagram-caption-v3",
+      "authorEvidence": {
+        "account": "sushiro.hk",
+        "sourceField": "og:description",
+        "evidenceText": "sushiro.hk 建立於",
+        "confidence": "high"
+      },
+      "status": "needs_review",
+      "verificationStatus": "unverified",
+      "reviewStatus": "review-only",
+      "requiresReview": true,
+      "publishedAt": "2026-12-28",
+      "startDate": null,
+      "endDate": null,
+      "dateScope": "none",
+      "supplyCondition": "until-sold-out",
+      "caption": "321 likes, 0 comments - sushiro.hk 建立於 December 28, 2026 : \"＼‼️分店限定‼️嚴選中之嚴選👅 2 大超稀有吞拿魚部位！🐟／ 2026年就嚟到尾聲，係時候食啲正嘢慰勞下自己～✨ 【冬日拖羅祭】2 款吞拿魚超稀少部位🍣 趁年尾最後幾日，快啲嚟壽司郎捕捉呢份極致魚鮮啦！ 🧊 天然黑鮪吞拿魚燒霜腦天肉｜$17（26間分店限定） 🐟 每條魚僅佔 0.2% 超稀有頭部魚肉！ 咩係「燒霜」？就係炙燒後🔥冰凍🧊嘅技法，將豐富魚脂瞬間凝縮 令魚肉散發香醇魚鮮，入口驚艷！🤩 🔥 天然黑鮪吞拿魚炙燒臉頰肉｜$12（20間分店限定） 🐟 每條魚僅佔 0.1% 超稀有部位！ 肉質越嚼越鮮👄💦加上清新檸檬🍋 將濃郁魚香昇華到極致！ 祝大家年尾食得滿足，開開心心迎接 2027！🎉 ·꙳⋆𖢔𖠰𖢔·꙳⋆⋆꙳•❅‧₊⋆☃︎‧❆₊⋆·꙳⋆𖢔𖠰𖢔·꙳⋆⋆꙳•❅‧₊⋆☃︎‧❆₊⋆ 🔸 「天然黑鮪吞拿魚燒霜腦天肉」26間限定分店： 黃埔享膳坊店、荔枝角店、黃大仙店、樂富店、藍田店、坑口店、 天水圍 T Town店、佐敦薈店、寶琳店、元朗廣場店、禾輋店、上水匯店、 荃灣綠楊店、旺角東Moko店、屯門華都店、南昌V Walk店、油塘店、 啟德零售館2店、北角匯2期店、太和廣場店、粉嶺中心店、沙田中心店、 黃埔時尚坊店、九龍灣淘大店、灣仔英皇集團中心店、深水埗西九龍中心店 🔸 「天然黑鮪吞拿魚炙燒臉頰肉」20間限定分店： 屯門市廣場店、上環店、大埔店、旺角店、葵芳店、荃灣廣場店、 銅鑼灣廣場2期店、鰂魚涌店、馬鞍山店、新蒲崗Mikiki店、尖沙咀加連威老道店、 將軍澳廣場店、奧海城2期店、觀塘店、青衣城1期店、香港仔利港商場店、 沙田新城市廣場3期店、九龍灣德福廣場2期店、元朗千色匯店、康城店 🔸 期間限定商品數量有限，售完即止 🔸 詳情請向店員查詢 --------------------------------------------- #壽司郎 #スシロー #SUSHIRO #香港壽司郎\".",
+      "imageUrls": [
+        "https://scontent-lax3-1.cdninstagram.com/v/t39.30808-6/891981736_1144445131482006_5818289026517864615_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=104&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=0lHKC10eNpkQ7kNvwHxGU2X&_nc_oc=Adq_MFYefqP2olTaSUczaIrMh6-6go9QUW2L0jmqNr1MdNOwTFvTw3n06DPB0EiR3V4&_nc_zt=23&_nc_ht=scontent-lax3-1.cdninstagram.com&_nc_gid=LV0h7qBeDi-Rte9MYwMGaA&_nc_ss=7870f&_nc_ct=FQQlAhUKLDwVChUCAAAA&oh=00_AQaPc5VjPtqQuoc623I9Ocx4NBVkkMq5i1qGENxBg9ZVEA&oe=6B396F78",
+        "https://scontent-lax3-1.cdninstagram.com/v/t39.30808-6/933120926_1170425822217270_6860367484880094399_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=108&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=C6wgLMULdjYQ7kNvwE7F82X&_nc_oc=AdqNzizeVCQchafqFlCuA_FWrlOapUn6jbJdteCHRBnv2DrPQe1rI-DtlCHeIWafGq4&_nc_zt=23&_nc_ht=scontent-lax3-1.cdninstagram.com&_nc_gid=LV0h7qBeDi-Rte9MYwMGaA&_nc_ss=7870f&_nc_ct=FQQlFBUKLDwVChUCAAAA&oh=00_AQb0_lvHFRGTuaXs9Kh33Ts1-SKLSXnoxExMmMTmo_vQZQ&oe=6B3953A2",
+        "https://scontent-lax3-1.cdninstagram.com/v/t39.30808-6/938447377_1193000743293111_4910686692398859554_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=110&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=ycfNfyDxVLIQ7kNvwH1poxr&_nc_oc=Adovg0vzM2ePqGmzow0R-WQ1qRFbO_GPgegW4LXeM-pEcj0QsVXjilki71M88nWMbdY&_nc_zt=23&_nc_ht=scontent-lax3-1.cdninstagram.com&_nc_gid=LV0h7qBeDi-Rte9MYwMGaA&_nc_ss=7870f&_nc_ct=FQQlAhUKLDwVChUCAAAA&oh=00_AQYLolXk06Q2f2E4fXRbu0-JqzeQNm7b3eTj7wHWJ4qnXw&oe=6B396E62",
+        "https://scontent-lax3-1.cdninstagram.com/v/t39.30808-6/939720104_1182813780978474_4572100565341701520_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=106&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=r98WLOOVTYMQ7kNvwF9NfuI&_nc_oc=Adrr0GnYJWBMAEEM5kCn-0jDnYSLIekgab33RsayGxEeQp1NICtYpAmGRuuey5XwvV0&_nc_zt=23&_nc_ht=scontent-lax3-1.cdninstagram.com&_nc_gid=LV0h7qBeDi-Rte9MYwMGaA&_nc_ss=7870f&_nc_ct=FQQlAhUKLDwVChUCAAAA&oh=00_AQZQmzOEb3Ubbn3P58YMZoSSfyeZWrYgp9MwW9u1r08svg&oe=6B395CE9",
+        "https://scontent-lax3-2.cdninstagram.com/v/t39.30808-6/933353236_1189296713663514_563781225779396308_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=111&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=Du_B8IF_ddwQ7kNvwFSfuiH&_nc_oc=AdpY5yXM0viwqLrAXdgpyJfPZo_bgczBSdsercWTmnVWMPN-AtOnAC9EZm3OUlPwnkA&_nc_zt=23&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=LV0h7qBeDi-Rte9MYwMGaA&_nc_ss=7870f&_nc_ct=FQQlFBUKLDwVChUCAAAA&oh=00_AQY6tVOPJtQ-epSx1WMFXKop9j9KnexHFRglN3mvG6ZpfA&oe=6B394BFC",
+        "https://scontent-lax3-2.cdninstagram.com/v/t39.30808-6/935326413_1188159253777260_1519748175673929544_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=103&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=EtKW3WKnZ2IQ7kNvwH0pxQe&_nc_oc=AdopN0_qJz03FJowvUAIIaV7-rPog_drkHjco5idlcYvr4RgYWLG3RNtkPfG9wR5h6I&_nc_zt=23&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=LV0h7qBeDi-Rte9MYwMGaA&_nc_ss=7870f&_nc_ct=FQQlAhUKLDwVChUCAAAA&oh=00_AQZISKkZfMWjfOurWFbfYy8eIzW4_stFa8egncvIbMAIDQ&oe=6B39591E",
+        "https://scontent-lax3-2.cdninstagram.com/v/t39.30808-6/935590695_1188160037110515_5803560463116489335_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=106&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=5vCB-IGbdUAQ7kNvwE14HXQ&_nc_oc=Ado7Mi9oqfQuWUH8Da91S7a6i5YVteeeYo0WzD3RYJdVvoJ79O-Ff4tb6cBg1tJ_HMI&_nc_zt=23&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=LV0h7qBeDi-Rte9MYwMGaA&_nc_ss=7870f&_nc_ct=FQQlAhUKLDwVChUCAAAA&oh=00_AQbVyHvdRnNDqR6yufHWKAI05-dX2zqO3hUPlJv7y6SWbQ&oe=6B394C75",
+        "https://scontent-lax3-2.cdninstagram.com/v/t39.30808-6/981861370_1201832079076644_418064534821997664_n.jpg?stp=c216.0.648.648a_dst-jpg_e35_s640x640_tt6&_nc_cat=111&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=LQuzfWFj_l8Q7kNvwGsDafM&_nc_oc=AdoqMNb_CqkgEHJ7HznDTm5FBcnv85Zs7llV7zLRTEkxYPGbfOrbpc8OeyPTXjJo3TI&_nc_zt=23&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=8RObMlbTo3OehaMmFzlv7w&_nc_ss=7870f&_nc_ct=FQQlAhUKLDwVChUCAAAA&oh=00_AQYmUJeikYhBKkcfl3AakOnTNITzo8ySBaf-jrCMIrc6zg&oe=6B396736",
+        "https://scontent-lax3-2.cdninstagram.com/v/t39.99422-6/944783292_1857664982184158_5628074294421247258_n.png?stp=dst-jpg_e35_tt6&_nc_cat=111&_nc_map=urlgen_bucketless&ig_cache_key=NDA2MjY2NjUyODE4MzcwNDE5NA%3D%3D.3-ccb7-5&ccb=7-5&_nc_sid=58cdad&efg=eyJ2ZW5jb2RlX3RhZyI6IkZFRUQueHBpZHIuMTA4MS5zZHIucmVndWxhcl9waG90by5DMy4hQWJDUXQ3a0hWZ0cifQ%3D%3D&_nc_ohc=yp0rkXNh1RYQ7kNvwGBIBmk&_nc_oc=AdqQCzIhboEq0nHd661MlEy4Gh6CdbfaZ-AUH_h8tPtJgP0QjtK9zJUgagwhunzT9Lw&_nc_zt=14&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=LV0h7qBeDi-Rte9MYwMGaA&_nc_ss=7870f&_nc_ct=FQQlAhUKLDwVCBUCJQQAAAA&oh=00_AQboLHqApx60n4o3rKhD5zCS3IXrktR4HwDUmZiB0-xqMA&oe=6B394835",
+        "https://scontent-lax3-2.cdninstagram.com/v/t51.82787-15/961616491_18186308374441725_6601304556322486018_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=107&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=im1lRROmqrwQ7kNvwEBXSe6&_nc_oc=AdqNOVTqUY-pcmpd6v0oJIOT9luv2iTQ6uxU9V4lXcsr06r_DXb1tNnUOisNZQcpLUw&_nc_zt=23&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=LV0h7qBeDi-Rte9MYwMGaA&_nc_ss=7870f&_nc_ct=FQQlBhUKLDwVChUOAAAA&oh=00_AQbP76kVMkz_Vv08HzmEkuPa38gxwPUAaXAT3nX1GvMxqw&oe=6B3947E7",
+        "https://scontent-lax3-2.cdninstagram.com/v/t51.82787-19/656164591_18158630926441725_8837074373419433829_n.jpg?stp=dst-jpg_s150x150_tt6&_nc_cat=110&_nc_map=urlgen_bucketless&ig_cache_key=GO9GHCf9XPq5LYNAAGV-X2FSmKN6bmNDAQAB1501500j-ccb7-5&ccb=7-5&_nc_sid=669407&efg=eyJ2ZW5jb2RlX3RhZyI6InByb2ZpbGVfcGljLnd3dy4xMDgwLkMzIn0%3D&_nc_ohc=sr2IcE2N81kQ7kNvwGCrr0q&_nc_oc=AdorT6UFwqk2zMyHs-iC6dsoJd4AWfR8Wir0MFEnx6L8IXvPwZZbfi9lIYu84mxdwyY&_nc_zt=24&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=LV0h7qBeDi-Rte9MYwMGaA&_nc_ss=7870f&_nc_ct=FQQlChUKLDwVAhUCAAAA&oh=00_AQZe_KBK8DhU4cCDWx_xAl-Yp7VeAuBeDudYa5RPu8Mq4g&oe=6B394B9F",
+        "https://scontent-lax7-1.cdninstagram.com/v/t39.30808-6/939817974_1193319616594557_4810706127035503814_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=109&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=uSs1X20p94UQ7kNvwELBzGE&_nc_oc=AdobQ9zxG0QZhOHlMc8Z0BSZvwDy7kXLsfDJ7-qc2WswwgAGW-f7CqZvBhJqKp7wNss&_nc_zt=23&_nc_ht=scontent-lax7-1.cdninstagram.com&_nc_gid=LV0h7qBeDi-Rte9MYwMGaA&_nc_ss=7870f&_nc_ct=FQQlAhUKLDwVChUCAAAA&oh=00_AQb6KKXoGQilkptB0_uouj1pVWybuPEB-q093e1655Gcxw&oe=6B393FD6"
+      ],
+      "items": [
+        {
+          "id": "instagram_2beaa1707eab",
+          "name": "天然黑鮪吞拿魚燒霜腦天肉",
+          "itemType": "dish",
+          "foodCategory": "food",
+          "purchaseCondition": "standard",
+          "dateReviewRequired": true,
+          "priceEvidenceSource": "caption",
+          "priceEvidenceQuote": "$17",
+          "priceEvidenceText": "呢份極致魚鮮啦！ 🧊 天然黑鮪吞拿魚燒霜腦天肉｜$17",
+          "branchScope": "restricted",
+          "branchEvidenceText": "321 likes, 0 comments - sushiro.hk 建立於 December 28, 2026 : \"＼‼️分店限定‼️嚴選中之嚴選👅 2 大超稀有吞拿魚部位！🐟／ 2026年就嚟到尾聲，係時候食啲正嘢慰勞下自己～✨ 【冬日拖羅祭】2 款吞拿魚超稀少部位🍣 趁年尾最後幾日，快啲嚟壽司郎捕捉呢份極致魚鮮啦！ 🧊 天然",
+          "dateConfidence": "not-stated",
+          "dateReviewReason": "No item-specific sale period was reliably associated with this item.",
+          "priceText": "$17",
+          "priceSource": "ambiguous-caption",
+          "priceConfidence": "ambiguous-currency"
+        },
+        {
+          "id": "instagram_2bc04cfba731",
+          "name": "天然黑鮪吞拿魚炙燒臉頰肉",
+          "itemType": "dish",
+          "foodCategory": "food",
+          "purchaseCondition": "standard",
+          "dateReviewRequired": true,
+          "priceEvidenceSource": "caption",
+          "priceEvidenceQuote": "$12",
+          "priceEvidenceText": "鮮，入口驚艷！🤩 🔥 天然黑鮪吞拿魚炙燒臉頰肉｜$12",
+          "branchScope": "restricted",
+          "branchEvidenceText": "321 likes, 0 comments - sushiro.hk 建立於 December 28, 2026 : \"＼‼️分店限定‼️嚴選中之嚴選👅 2 大超稀有吞拿魚部位！🐟／ 2026年就嚟到尾聲，係時候食啲正嘢慰勞下自己～✨ 【冬日拖羅祭】2 款吞拿魚超稀少部位🍣 趁年尾最後幾日，快啲嚟壽司郎捕捉呢份極致魚鮮啦！ 🧊 天然",
+          "dateConfidence": "not-stated",
+          "dateReviewReason": "No item-specific sale period was reliably associated with this item.",
+          "priceText": "$12",
+          "priceSource": "ambiguous-caption",
+          "priceConfidence": "ambiguous-currency"
+        }
+      ],
+      "reviewReasons": [
+        "A price was present without an explicit HKD marker; its numeric value was not imported.",
+        "Instagram-derived menu changes require human review before publishing.",
+        "No item-specific sale dates were confidently available; verify dates manually.",
+        "Only public caption text and exposed image URLs are extracted; text inside carousel images is not OCRed."
+      ],
+      "observedAt": "2026-12-29T18:00:10+08:00",
+      "discoverySources": [
+        "instagram-profile"
+      ]
+    }
+  ]
 }
