@@ -4,12 +4,89 @@
   "profileUrl": "https://www.instagram.com/sushiro.hk/",
   "sourceMethod": "public-html-best-effort",
   "profileFetchStatus": "success",
-  "postDiscoveryStatus": "none",
-  "sourceStatus": "profile_only",
+  "postDiscoveryStatus": "found",
+  "sourceStatus": "posts_found",
+  "discoveryComplete": true,
+  "discoveryCoverage": "public-html-best-effort-not-exhaustive",
+  "sourceFailures": [],
+  "discoverySourceCounts": {
+    "instagramProfileAnchors": 12,
+    "officialWebsiteLinks": 0,
+    "publicSearchRssLinks": 0
+  },
   "requiresReview": true,
   "limitations": [
-    "No public post candidate was available in this run.",
-    "Profile HTTP access succeeded, but the returned HTML exposed no public post links; client-rendered Instagram content may require a supported API or manual source entry."
+    "Public HTML discovery covers only the links exposed by the accessible pages and does not prove account-wide post completeness.",
+    "Reused 10 previously verified post page(s); known post pages refresh at most once every 12 hours."
   ],
-  "posts": []
+  "posts": [
+    {
+      "url": "https://www.instagram.com/p/Dhrd3pquijF/",
+      "postId": "Dhrd3pquijF",
+      "contentFingerprint": "5eff2310b6c360f5507e275be92d794549dc13af4bef1e93b93c5bad6a5f2366",
+      "extractionMethod": "public-html-meta-caption-and-exposed-media",
+      "extractionVersion": "instagram-caption-v3",
+      "authorEvidence": {
+        "account": "sushiro.hk",
+        "sourceField": "og:description",
+        "evidenceText": "sushiro.hk 建立於",
+        "confidence": "high"
+      },
+      "status": "needs_review",
+      "verificationStatus": "unverified",
+      "reviewStatus": "review-only",
+      "requiresReview": true,
+      "publishedAt": "2027-01-01",
+      "startDate": null,
+      "endDate": null,
+      "dateScope": "none",
+      "supplyCondition": "until-sold-out",
+      "caption": "6 likes, 0 comments - sushiro.hk 建立於 January 1, 2027 : \"＼係蟹腳呀！係滿滿松葉蟹腳呀！🦀／ 絲絲松葉蟹腳堆成「蟹肉小山」🤤！ 搭配脆卜卜嘅飛魚子，再用香脆海苔一啖包起～ 🍣 水煮松葉蟹腳海苔包｜$22 🦀絲絲分明嘅松葉蟹腳，水煮鎖住原始海水鮮甜 🧡粒粒飛魚子，口感層次即刻升級！ ·꙳⋆𖢔𖠰𖢔·꙳⋆⋆꙳•❅‧*₊⋆☃︎‧*❆₊⋆·꙳⋆𖢔𖠰𖢔·꙳⋆⋆꙳•❅‧*₊⋆☃︎‧*❆₊⋆ 🔸【冬日拖羅祭】月中加推限定商品於全線分店有售 🔸 期間限定商品數量有限，售完即止 🔸 詳情請向店員查詢 ———————————————————————— #壽司郎 #スシロー #SUSHIRO #香港壽司郎 #冬日拖羅祭\".",
+      "imageUrls": [
+        "https://scontent-lax3-1.cdninstagram.com/v/t39.30808-6/891981736_1144445131482006_5818289026517864615_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=104&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=hKcR4QPgRZYQ7kNvwGwPxgZ&_nc_oc=AdrQOLg1G1dPdzLB_1PGkZmHJJpOYjR3znzO5Sb9-BqtP5HrDPCEsIwSbid3rlXduBE&_nc_zt=23&_nc_ht=scontent-lax3-1.cdninstagram.com&_nc_gid=XOc6yW0y22grpn9LuiiybQ&_nc_ss=7830f&_nc_ct=FQQlAhUKLDwVChUCAAAA&oh=00_AQYh0ErefNWAWH8SmG3Coh-s2_ek5f58kuhHG-bsSfRlGQ&oe=6B3E44F8",
+        "https://scontent-lax3-1.cdninstagram.com/v/t39.30808-6/933120926_1170425822217270_6860367484880094399_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=108&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=XQcym3B-Oe0Q7kNvwE1_OfH&_nc_oc=AdpRcNPxGH5IzIDo9WWl2BegMLZSrCzlZaGZyo_FuWrf7EWP3kVhowSr2OYg3sP-6Rs&_nc_zt=23&_nc_ht=scontent-lax3-1.cdninstagram.com&_nc_gid=XOc6yW0y22grpn9LuiiybQ&_nc_ss=7830f&_nc_ct=FQQlFBUKLDwVChUCAAAA&oh=00_AQaP6jw63nRodXnXvhp5k1dbSB6T7euT6Pv3t5AaaI_sVw&oe=6B3E6162",
+        "https://scontent-lax3-1.cdninstagram.com/v/t39.30808-6/981972626_1201898465736672_4581056631235507183_n.jpg?stp=c216.0.648.648a_dst-jpg_e35_s640x640_tt6&_nc_cat=100&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=uzrALLXShQkQ7kNvwF7f4lL&_nc_oc=Ado50vFzZ718z_p8yC9RLfZSHCkws8LCbFfShcET_tmJUMSiulm9HO7iqnUiygIkuJk&_nc_zt=23&_nc_ht=scontent-lax3-1.cdninstagram.com&_nc_gid=jaiNgUSjxojLBoVNagnPaw&_nc_ss=7870f&_nc_ct=FQQlAhUKLDwVChUCAAAA&oh=00_AQZtyqKx3NaOr_F0phr1unVpBIaKh4IMCfhWLmdMj4QSow&oe=6B3E5DCD",
+        "https://scontent-lax3-1.cdninstagram.com/v/t39.99422-6/990438471_2126932255360899_604176154954908934_n.png?stp=dst-jpg_e35_tt6&_nc_cat=111&_nc_map=urlgen_bucketless&ig_cache_key=NDA2NTQ3NDQ1NjI5MjMwNTA5Mw%3D%3D.3-ccb7-5&ccb=7-5&_nc_sid=58cdad&efg=eyJ2ZW5jb2RlX3RhZyI6IkZFRUQueHBpZHIuMTA4MC5zZHIucmVndWxhcl9waG90by5DMy4hQWJDUXQ3a0hWZ0cifQ%3D%3D&_nc_ohc=OLpmh9vYDwAQ7kNvwHZ4Q0M&_nc_oc=Adq_sN5Ver1w4FB6U7vb1nXB_Rdu82u2e6liwNGs3sD7fDz7Lk7yxee4vwnYyKEbU_U&_nc_zt=14&_nc_ht=scontent-lax3-1.cdninstagram.com&_nc_gid=XOc6yW0y22grpn9LuiiybQ&_nc_ss=7830f&_nc_ct=FQQlAhUKLDwVCBUCJQQAAAA&oh=00_AQbG4L_3aSjld3v-yMryLwN68qYXTCyM13_6QM2mIERZIg&oe=6B3E617F",
+        "https://scontent-lax3-2.cdninstagram.com/v/t39.30808-6/981861370_1201832079076644_418064534821997664_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=111&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=tCjbMPYku40Q7kNvwGkktRz&_nc_oc=AdqGUaiUv3FBJmrpiLhjCiTmuihJaIU7j3xDU20lwotPcDpfGJebXGovxxB0Msua7dk&_nc_zt=23&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=XOc6yW0y22grpn9LuiiybQ&_nc_ss=7830f&_nc_ct=FQQlAhUKLDwVChUCAAAA&oh=00_AQZYekiZZs4aYjFHo2zj_n4tlH4WBu1d7nlz6XMg49uIdw&oe=6B3E3CB6",
+        "https://scontent-lax3-2.cdninstagram.com/v/t39.30808-6/981911117_1201852012407984_4426074515843447860_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=103&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=KOMTzKVE-xAQ7kNvwF924KP&_nc_oc=AdoM4a7JZ5gNU47LdK-KBajChhwyOjuUhp7UsljuiyfJ9q1CGnE21B55uI_N9hU1ELE&_nc_zt=23&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=XOc6yW0y22grpn9LuiiybQ&_nc_ss=7830f&_nc_ct=FQQlAhUKLDwVChUCAAAA&oh=00_AQaK9j-eVJ1OPAHwjVNiZQuFTcY2h7xaIWwVv4cz44Cndw&oe=6B3E329C",
+        "https://scontent-lax3-2.cdninstagram.com/v/t39.30808-6/982302448_1201896755736843_5959874546320234327_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=100&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=ewc_3y0pMZcQ7kNvwHvt3_K&_nc_oc=AdoLZH9RJU59ItbgIXudbON3qPds1j-ztyfrcxL1x6YHcap4W_RdjcUOZLRdEd9KKSU&_nc_zt=23&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=XOc6yW0y22grpn9LuiiybQ&_nc_ss=7830f&_nc_ct=FQQlAhUKLDwVChUCAAAA&oh=00_AQaziNUW21qOO-ylmDTMsGg_oI7U1HA13_Z600lwZqMHtg&oe=6B3E4CAB",
+        "https://scontent-lax3-2.cdninstagram.com/v/t39.30808-6/982539893_1201859395740579_2056396142774851403_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=101&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=9yk3Xytcmj8Q7kNvwGGW6m-&_nc_oc=AdpXOPsBGFQVW32qM4SuKYQ1OQPqNUxZWqyk0CkUR_i2WFDxmHUvtcxkeXE5RpskwCc&_nc_zt=23&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=XOc6yW0y22grpn9LuiiybQ&_nc_ss=7830f&_nc_ct=FQQlAhUKLDwVChUCAAAA&oh=00_AQb6OAFL2ZZzClfAxnhORiV73S_BqRqa9sd4bQ19yYGJ9A&oe=6B3E4804",
+        "https://scontent-lax3-2.cdninstagram.com/v/t39.30808-6/989570515_1201721262421059_1644984618592952188_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=110&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=vCmAohoN9X4Q7kNvwHhUoAb&_nc_oc=AdrZ1d3e5sMImB_JWUI7zOEZhO-bKfQGCOTJGRtKQarhVCK3tqE5IBv6UhxProtQEDc&_nc_zt=23&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=XOc6yW0y22grpn9LuiiybQ&_nc_ss=7830f&_nc_ct=FQQlAhUKLDwVChUCAAAA&oh=00_AQbCBEbxbRoLG80gMrGlvZmRLn7xLC-0fbg7pzU3lPD8wg&oe=6B3E5038",
+        "https://scontent-lax3-2.cdninstagram.com/v/t51.82787-19/656164591_18158630926441725_8837074373419433829_n.jpg?stp=dst-jpg_s150x150_tt6&_nc_cat=110&_nc_map=urlgen_bucketless&ig_cache_key=GO9GHCf9XPq5LYNAAGV-X2FSmKN6bmNDAQAB1501500j-ccb7-5&ccb=7-5&_nc_sid=669407&efg=eyJ2ZW5jb2RlX3RhZyI6InByb2ZpbGVfcGljLnd3dy4xMDgwLkMzIn0%3D&_nc_ohc=fnN70cYnn9QQ7kNvwEz8emL&_nc_oc=AdoY2EpJfLoe8ArsTE6kHShoZotfO99G4uhIOjyGJt4gSs4pEbO8zKlfkCjAIVbfeaM&_nc_zt=24&_nc_ht=scontent-lax3-2.cdninstagram.com&_nc_gid=XOc6yW0y22grpn9LuiiybQ&_nc_ss=7830f&_nc_ct=FQQlChUKLDwVAhUCAAAA&oh=00_AQZnIVBQYcpeDVvro_uCcrAnyrWArQB2kyCZ-mj7ATNGyA&oe=6B3E595F",
+        "https://scontent-lax7-1.cdninstagram.com/v/t39.30808-6/939817974_1193319616594557_4810706127035503814_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=109&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=gkSbNORYXiQQ7kNvwE0J8_x&_nc_oc=AdqBwhtP30u8yKOCcObMUZv6gvCYFeUzXjPi9JYhJL8VAWZTgsr-kgxqhVQQwlFGk9I&_nc_zt=23&_nc_ht=scontent-lax7-1.cdninstagram.com&_nc_gid=XOc6yW0y22grpn9LuiiybQ&_nc_ss=7830f&_nc_ct=FQQlAhUKLDwVChUCAAAA&oh=00_AQZwcFodPZwPn-FCl5cdfN2r5fpUj3W1XVcVD1tN9PK89Q&oe=6B3E4D96",
+        "https://scontent-lax7-1.cdninstagram.com/v/t39.30808-6/985661104_1201902225736296_7968932209079720001_n.jpg?stp=dst-jpg_e35_s640x640_tt6&_nc_cat=101&_nc_map=urlgen_bucketless&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=YRKB_nWkhPMQ7kNvwGIPaa1&_nc_oc=Adpse-aKGl5RgZtjOuGT68RiceNshQohSe-9UZLecmkWcVSDEJdDusdCzhojP8faTWM&_nc_zt=23&_nc_ht=scontent-lax7-1.cdninstagram.com&_nc_gid=XOc6yW0y22grpn9LuiiybQ&_nc_ss=7830f&_nc_ct=FQQlAhUKLDwVChUCAAAA&oh=00_AQbBSW2VxmAS9zEZaxmQ09r3Cvn8ySRnvSvSKw5NLFqelg&oe=6B3E41D3"
+      ],
+      "items": [
+        {
+          "id": "instagram_7475faee8148",
+          "name": "水煮松葉蟹腳海苔包",
+          "itemType": "dish",
+          "foodCategory": "food",
+          "purchaseCondition": "standard",
+          "dateReviewRequired": true,
+          "priceEvidenceSource": "caption",
+          "priceEvidenceQuote": "$22",
+          "priceEvidenceText": "脆海苔一啖包起～ 🍣 水煮松葉蟹腳海苔包｜$22",
+          "branchScope": "all-hk",
+          "branchEvidenceText": "₊⋆ 🔸【冬日拖羅祭】月中加推限定商品於全線分店有售 🔸 期間限定商品數量有限，售完即止 🔸 詳情請向店員查詢 ———————————————————————— #壽司",
+          "dateConfidence": "not-stated",
+          "dateReviewReason": "No item-specific sale period was reliably associated with this item.",
+          "priceText": "$22",
+          "priceSource": "ambiguous-caption",
+          "priceConfidence": "ambiguous-currency",
+          "existingMenuId": "ig_new-items_751cba7663"
+        }
+      ],
+      "reviewReasons": [
+        "A price was present without an explicit HKD marker; its numeric value was not imported.",
+        "Instagram-derived menu changes require human review before publishing.",
+        "No item-specific sale dates were confidently available; verify dates manually.",
+        "Only public caption text and exposed image URLs are extracted; text inside carousel images is not OCRed."
+      ],
+      "observedAt": "2027-01-02T12:00:07+08:00",
+      "discoverySources": [
+        "instagram-profile"
+      ]
+    }
+  ]
 }
